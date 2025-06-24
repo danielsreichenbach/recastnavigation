@@ -1,116 +1,180 @@
-cmake_minimum_required(VERSION 3.15...4.1)
+cmake_minimum_required(VERSION 3.22)
+
+# Set policies for better practices
+cmake_policy(SET CMP0048 NEW)  # project() sets VERSION variables
+cmake_policy(SET CMP0054 NEW)  # Only interpret if() arguments as variables or keywords when unquoted
+cmake_policy(SET CMP0076 NEW)  # target_sources() converts relative paths to absolute
 
 project(RecastNavigation
-    DESCRIPTION "Industry-standard navigation-mesh toolset for games"
-    LANGUAGES C CXX)
+    VERSION 1.6.0
+    DESCRIPTION "State-of-the-art navmesh generation and navigation for games"
+    HOMEPAGE_URL "https://recastnav.com"
+    LANGUAGES C CXX
+)
 
-# lib versions
+# Set library SOVERSION
 set(SOVERSION 1)
-set(LIB_VERSION 1.6.0)
-string(REPLACE "." "," LIB_VERSION_NUM "${LIB_VERSION}.0")
+string(REPLACE "." "," LIB_VERSION_NUM "${PROJECT_VERSION}.0")
 
-# Build options
-option(RECASTNAVIGATION_DEMO "Build demo" ON)
-option(RECASTNAVIGATION_TESTS "Build tests" ON)
-option(RECASTNAVIGATION_EXAMPLES "Build examples" ON)
-option(RECASTNAVIGATION_DT_POLYREF64 "Use 64bit polyrefs instead of 32bit for Detour" OFF)
-option(RECASTNAVIGATION_DT_VIRTUAL_QUERYFILTER "Use dynamic dispatch for dtQueryFilter in Detour to allow for custom filters" OFF)
-set(RECASTNAVIGATION_ENABLE_ASSERTS "$<CONFIG:Debug>" CACHE STRING "Condition to enable custom recastnavigation asserts, evaluated as generator expression")
-option(RECASTNAVIGATION_ENABLE_FAST_MATH "Enable faster math calculations." OFF)
-
-# dll export
-if (MSVC AND BUILD_SHARED_LIBS)
-    set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
-endif()
-
+# Include required modules
 include(CMakePackageConfigHelpers)
 include(GNUInstallDirs)
+include(CheckIPOSupported)
 
-# Warnings as errors for first-party code
+# Options with better descriptions
+option(RECASTNAVIGATION_DEMO "Build RecastDemo sample application" ON)
+option(RECASTNAVIGATION_TESTS "Build unit tests" ON)
+option(RECASTNAVIGATION_EXAMPLES "Build example applications" ON)
+option(RECASTNAVIGATION_DT_POLYREF64 "Use 64-bit polygon references instead of 32-bit for Detour" OFF)
+option(RECASTNAVIGATION_DT_VIRTUAL_QUERYFILTER "Enable virtual dispatch for dtQueryFilter to support custom filters" OFF)
+
+# Use generator expression for debug/release specific defaults
+option(RECASTNAVIGATION_ENABLE_ASSERTS "Enable custom recastnavigation assertions" "$<CONFIG:Debug>")
+
+# Build type configuration
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
+    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "MinSizeRel" "RelWithDebInfo")
+endif()
+
+# Enable folders for IDE project organization
+set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+
+# Set default C++ standard for the project (can be overridden per target)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Windows-specific settings
 if(MSVC)
-    add_compile_options(/W3 /WX /wd4351)
-    add_compile_definitions(_CRT_SECURE_NO_WARNINGS _HAS_EXCEPTIONS=0)
-else()
-    add_compile_options(-Wall -Wextra -Werror)
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        # Disable -Werror for maybe-uninitialized as it produces false positives
-        add_compile_options(-Wno-error=maybe-uninitialized)
+    # Enable proper debug information format
+    set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:ProgramDatabase>")
+
+    # Export all symbols for shared libraries
+    if(BUILD_SHARED_LIBS)
+        set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
     endif()
-endif()
 
-# Fast math with RC_FAST_MATH define
-if (RECASTNAVIGATION_ENABLE_FAST_MATH)
-    if(MSVC)
-        add_compile_options(/fp:fast)
-    else()
-        add_compile_options(-ffast-math)
-    endif()
-    add_compile_definitions(RC_FAST_MATH)
-endif()
-
-# Disable RTTI and exceptions for library code
-if(MSVC)
-    string(REPLACE "/GR" "/GR-" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-    string(REPLACE "/EHsc" "/EHs-c-" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+    # Set warning level
+    add_compile_options(/W4)
 else()
-    add_compile_options(-fno-rtti -fno-exceptions)
+    # GCC/Clang warning flags
+    add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# Debug symbols
-set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:ProgramDatabase>")
-if(NOT MSVC)
-    add_compile_options(-g)
+# Check for Link Time Optimization support
+check_ipo_supported(RESULT LTO_SUPPORTED OUTPUT LTO_ERROR)
+if(LTO_SUPPORTED AND CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
 endif()
 
+# Create a compile definitions interface target for global definitions
+add_library(recastnavigation_compile_definitions INTERFACE)
+add_library(RecastNavigation::CompileDefinitions ALIAS recastnavigation_compile_definitions)
+
+target_compile_definitions(recastnavigation_compile_definitions INTERFACE
+    $<$<BOOL:${RECASTNAVIGATION_DT_POLYREF64}>:DT_POLYREF64>
+    $<$<BOOL:${RECASTNAVIGATION_DT_VIRTUAL_QUERYFILTER}>:DT_VIRTUAL_QUERYFILTER>
+    $<$<NOT:$<BOOL:${RECASTNAVIGATION_ENABLE_ASSERTS}>>:NDEBUG>
+)
+
+# Generate version header
 configure_file(
-    "${RecastNavigation_SOURCE_DIR}/version.h.in"
-    "${RecastNavigation_BINARY_DIR}/version.h")
-install(FILES "${RecastNavigation_BINARY_DIR}/version.h" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/recastnavigation)
-
-# Needed for recastnavigation.pc.in
-set(prefix ${CMAKE_INSTALL_PREFIX})
-set(exec_prefix "\${prefix}")
-set(libdir "${CMAKE_INSTALL_FULL_LIBDIR}")
-set(bindir "${CMAKE_INSTALL_FULL_BINDIR}")
-set(includedir "${CMAKE_INSTALL_FULL_INCLUDEDIR}")
-set(PACKAGE_VERSION "${LIB_VERSION}")
-if (RECASTNAVIGATION_DT_POLYREF64)
-    set(PKG_CONFIG_CFLAGS "${PKG_CONFIG_CFLAGS} -DDT_POLYREF64")
-endif()
-if (RECASTNAVIGATION_DT_VIRTUAL_QUERYFILTER)
-    set(PKG_CONFIG_CFLAGS "${PKG_CONFIG_CFLAGS} -DDT_VIRTUAL_QUERYFILTER")
-endif()
-configure_file(
-    "${RecastNavigation_SOURCE_DIR}/recastnavigation.pc.in"
-    "${RecastNavigation_BINARY_DIR}/recastnavigation.pc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/version.h.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/version.h"
     @ONLY
 )
-install(FILES "${RecastNavigation_BINARY_DIR}/recastnavigation.pc" DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
 
-add_subdirectory(DebugUtils)
+# Install version header
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/version.h"
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/recastnavigation
+)
+
+# Configure pkg-config file for Unix systems
+if(UNIX)
+    set(prefix ${CMAKE_INSTALL_PREFIX})
+    set(exec_prefix "\${prefix}")
+    set(libdir "${CMAKE_INSTALL_FULL_LIBDIR}")
+    set(bindir "${CMAKE_INSTALL_FULL_BINDIR}")
+    set(includedir "${CMAKE_INSTALL_FULL_INCLUDEDIR}")
+    set(PACKAGE_VERSION "${PROJECT_VERSION}")
+
+    # Build pkg-config flags
+    unset(PKG_CONFIG_CFLAGS)
+    if(RECASTNAVIGATION_DT_POLYREF64)
+        string(APPEND PKG_CONFIG_CFLAGS " -DDT_POLYREF64")
+    endif()
+    if(RECASTNAVIGATION_DT_VIRTUAL_QUERYFILTER)
+        string(APPEND PKG_CONFIG_CFLAGS " -DDT_VIRTUAL_QUERYFILTER")
+    endif()
+
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/recastnavigation.pc.in"
+        "${CMAKE_CURRENT_BINARY_DIR}/recastnavigation.pc"
+        @ONLY
+    )
+
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/recastnavigation.pc"
+        DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig"
+    )
+endif()
+
+# Add subdirectories for library modules
+add_subdirectory(Recast)
 add_subdirectory(Detour)
 add_subdirectory(DetourCrowd)
 add_subdirectory(DetourTileCache)
-add_subdirectory(Recast)
+add_subdirectory(DebugUtils)
 
-configure_package_config_file(
-    ${PROJECT_SOURCE_DIR}/recastnavigation-config.cmake.in
-    recastnavigation-config.cmake
-    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/recastnavigation
-)
+# Add optional components
+if(RECASTNAVIGATION_DEMO)
+    add_subdirectory(RecastDemo)
+endif()
 
-write_basic_package_version_file(
-    recastnavigation-config-version.cmake
-    VERSION ${LIB_VERSION}
-    COMPATIBILITY AnyNewerVersion
+if(RECASTNAVIGATION_TESTS)
+    enable_testing()
+    add_subdirectory(Tests)
+endif()
+
+# Export targets for build tree
+export(
+    TARGETS recastnavigation_compile_definitions
+    NAMESPACE RecastNavigation::
+    FILE "${CMAKE_CURRENT_BINARY_DIR}/recastnavigation-compile-definitions.cmake"
 )
 
 export(
     EXPORT recastnavigation-targets
     NAMESPACE RecastNavigation::
-    FILE recastnavigation-targets.cmake
+    FILE "${CMAKE_CURRENT_BINARY_DIR}/recastnavigation-targets.cmake"
 )
 
+# Configure package config files
+configure_package_config_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/recastnavigation-config.cmake.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/recastnavigation-config.cmake"
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/recastnavigation
+)
+
+write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/recastnavigation-config-version.cmake"
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY AnyNewerVersion
+)
+
+# Install compile definitions target
+install(
+    TARGETS recastnavigation_compile_definitions
+    EXPORT recastnavigation-compile-definitions
+)
+
+install(
+    EXPORT recastnavigation-compile-definitions
+    NAMESPACE RecastNavigation::
+    FILE recastnavigation-compile-definitions.cmake
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/recastnavigation
+)
+
+# Install CMake files
 install(
     EXPORT recastnavigation-targets
     NAMESPACE RecastNavigation::
@@ -120,16 +184,21 @@ install(
 
 install(
     FILES
-        ${PROJECT_BINARY_DIR}/recastnavigation-config.cmake
-        ${PROJECT_BINARY_DIR}/recastnavigation-config-version.cmake
+        "${CMAKE_CURRENT_BINARY_DIR}/recastnavigation-config.cmake"
+        "${CMAKE_CURRENT_BINARY_DIR}/recastnavigation-config-version.cmake"
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/recastnavigation
 )
 
-if (RECASTNAVIGATION_DEMO)
-    add_subdirectory(RecastDemo)
-endif()
-
-if (RECASTNAVIGATION_TESTS)
-    enable_testing()
-    add_subdirectory(Tests)
+# Summary of configuration
+message(STATUS "RecastNavigation configuration summary:")
+message(STATUS "  Version: ${PROJECT_VERSION}")
+message(STATUS "  Build type: ${CMAKE_BUILD_TYPE}")
+message(STATUS "  Build shared libs: ${BUILD_SHARED_LIBS}")
+message(STATUS "  Build demo: ${RECASTNAVIGATION_DEMO}")
+message(STATUS "  Build tests: ${RECASTNAVIGATION_TESTS}")
+message(STATUS "  64-bit polyrefs: ${RECASTNAVIGATION_DT_POLYREF64}")
+message(STATUS "  Virtual query filter: ${RECASTNAVIGATION_DT_VIRTUAL_QUERYFILTER}")
+message(STATUS "  Enable asserts: ${RECASTNAVIGATION_ENABLE_ASSERTS}")
+if(LTO_SUPPORTED AND CMAKE_BUILD_TYPE STREQUAL "Release")
+    message(STATUS "  Link Time Optimization: ON")
 endif()

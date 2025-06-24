@@ -44,7 +44,7 @@ workspace "recastnavigation"
 
 	filter "system:not windows"
 		warnings "Extra"
-	
+
 	filter {"system:linux", "toolset:gcc"}
 		buildoptions {
 			"-Wno-error=class-memaccess",
@@ -99,14 +99,14 @@ project "Contrib"
 	}
 
 	filter "system:linux"
-		buildoptions { "`pkg-config --cflags sdl2`", }
+		buildoptions { "`pkg-config --cflags sdl3`", }
 
 	filter "system:windows"
 		includedirs { "../RecastDemo/Contrib/SDL/include" }
 
 	filter "system:macosx"
-		includedirs { "Bin/SDL2.framework/Headers" }
-		externalincludedirs { "Bin/SDL2.framework/Headers" }
+		includedirs { "Bin/SDL3.framework/Headers" }
+		externalincludedirs { "Bin/SDL3.framework/Headers" }
 		frameworkdirs { "Bin" }
 
 project "RecastDemo"
@@ -147,12 +147,12 @@ project "RecastDemo"
 
 	filter "system:linux"
 		buildoptions {
-			"`pkg-config --cflags sdl2`",
+			"`pkg-config --cflags sdl3`",
 			"`pkg-config --cflags gl`",
 			"`pkg-config --cflags glu`"
 		}
 		linkoptions {
-			"`pkg-config --libs sdl2`",
+			"`pkg-config --libs sdl3`",
 			"`pkg-config --libs gl`",
 			"`pkg-config --libs glu`"
 		}
@@ -167,22 +167,20 @@ project "RecastDemo"
 		links {
 			"glu32",
 			"opengl32",
-			"SDL2",
-			"SDL2main",
+			"SDL3",
+			"SDL3main",
 		}
 		postbuildcommands {
-			-- Copy the SDL2 dll to the Bin folder.
-			'{COPY} "%{path.getabsolute("Contrib/SDL/lib/x64/SDL2.dll")}" "%{cfg.targetdir}"'
+			-- Copy the SDL3 dll to the Bin folder.
+			'{COPY} "%{path.getabsolute("Contrib/SDL/lib/" .. cfg.architecture:gsub("x86_64", "x64") .. "/SDL3.dll")}" "%{cfg.targetdir}"'
 		}
 
 	filter "system:macosx"
-		kind "ConsoleApp"
-		includedirs { "Bin/SDL2.framework/Headers" }
-		externalincludedirs { "Bin/SDL2.framework/Headers" }
-		frameworkdirs { "Bin" }
+		kind "ConsoleApp" -- xcode4 failes to run the project if using WindowedApp
+		includedirs { "Bin/SDL3.framework/Headers" }
 		links {
 			"OpenGL.framework",
-			"SDL2.framework",
+			"SDL3.framework",
 			"Cocoa.framework",
 		}
 
@@ -234,12 +232,31 @@ project "Tests"
 
 	filter "system:linux"
 		buildoptions {
+			"`pkg-config --cflags sdl3`",
+			"`pkg-config --cflags gl`",
+			"`pkg-config --cflags glu`",
 			"-Wno-parentheses" -- Disable parentheses warning for the Tests target, as Catch's macros generate this everywhere.
 		}
 		linkoptions {
+			"`pkg-config --libs sdl3`",
+			"`pkg-config --libs gl`",
+			"`pkg-config --libs glu`",
 			"-lpthread"
 		}
 
+	-- windows library cflags and libs
+	filter "system:windows"
+		includedirs { "../RecastDemo/Contrib/SDL/include" }
+		libdirs { "../RecastDemo/Contrib/SDL/lib/%{cfg.architecture:gsub('x86_64', 'x64')}" }
+		debugdir "../RecastDemo/Bin/"
+		links {
+			"glu32",
+			"opengl32",
+			"SDL3",
+			"SDL3main",
+		}
+
+	-- mac includes and libs
 	filter "system:macosx"
 		kind "ConsoleApp"
 		links { "Cocoa.framework" }

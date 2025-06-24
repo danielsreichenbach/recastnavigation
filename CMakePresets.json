@@ -1,0 +1,348 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 22,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "installDir": "${sourceDir}/install/${presetName}",
+            "cacheVariables": {
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+            }
+        },
+        {
+            "name": "debug-base",
+            "hidden": true,
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "RECASTNAVIGATION_ENABLE_ASSERTS": "ON"
+            }
+        },
+        {
+            "name": "release-base",
+            "hidden": true,
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "RECASTNAVIGATION_ENABLE_ASSERTS": "OFF"
+            }
+        },
+        {
+            "name": "linux-debug",
+            "displayName": "Linux Debug",
+            "description": "Debug build for Linux with GCC/Clang",
+            "inherits": "debug-base",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "CMAKE_CXX_FLAGS": "-fsanitize=address -fno-omit-frame-pointer"
+            }
+        },
+        {
+            "name": "linux-release",
+            "displayName": "Linux Release",
+            "description": "Release build for Linux with GCC/Clang",
+            "inherits": "release-base",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        },
+        {
+            "name": "linux-release-shared",
+            "displayName": "Linux Release (Shared Libraries)",
+            "description": "Release build for Linux with shared libraries",
+            "inherits": "linux-release",
+            "cacheVariables": {
+                "BUILD_SHARED_LIBS": "ON"
+            }
+        },
+        {
+            "name": "windows-debug",
+            "displayName": "Windows Debug (MSVC)",
+            "description": "Debug build for Windows with MSVC",
+            "inherits": "debug-base",
+            "generator": "Visual Studio 17 2022",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "architecture": {
+                "value": "x64",
+                "strategy": "set"
+            }
+        },
+        {
+            "name": "windows-release",
+            "displayName": "Windows Release (MSVC)",
+            "description": "Release build for Windows with MSVC",
+            "inherits": "release-base",
+            "generator": "Visual Studio 17 2022",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "architecture": {
+                "value": "x64",
+                "strategy": "set"
+            }
+        },
+        {
+            "name": "macos-debug",
+            "displayName": "macOS Debug",
+            "description": "Debug build for macOS",
+            "inherits": "debug-base",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Darwin"
+            },
+            "cacheVariables": {
+                "CMAKE_OSX_DEPLOYMENT_TARGET": "10.15"
+            }
+        },
+        {
+            "name": "macos-release",
+            "displayName": "macOS Release",
+            "description": "Release build for macOS",
+            "inherits": "release-base",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Darwin"
+            },
+            "cacheVariables": {
+                "CMAKE_OSX_DEPLOYMENT_TARGET": "10.15"
+            }
+        },
+        {
+            "name": "ci-linux",
+            "displayName": "CI Linux",
+            "description": "CI configuration for Linux",
+            "inherits": "linux-release",
+            "cacheVariables": {
+                "RECASTNAVIGATION_DEMO": "ON",
+                "RECASTNAVIGATION_TESTS": "ON",
+                "RECASTNAVIGATION_EXAMPLES": "ON"
+            }
+        },
+        {
+            "name": "ci-windows",
+            "displayName": "CI Windows",
+            "description": "CI configuration for Windows",
+            "inherits": "windows-release",
+            "cacheVariables": {
+                "RECASTNAVIGATION_DEMO": "OFF",
+                "RECASTNAVIGATION_TESTS": "ON",
+                "RECASTNAVIGATION_EXAMPLES": "ON"
+            }
+        },
+        {
+            "name": "ci-macos",
+            "displayName": "CI macOS",
+            "description": "CI configuration for macOS",
+            "inherits": "macos-release",
+            "cacheVariables": {
+                "RECASTNAVIGATION_DEMO": "ON",
+                "RECASTNAVIGATION_TESTS": "ON",
+                "RECASTNAVIGATION_EXAMPLES": "ON"
+            }
+        },
+        {
+            "name": "dev-64bit",
+            "displayName": "Development with 64-bit polyrefs",
+            "description": "Development build with 64-bit polygon references",
+            "inherits": "debug-base",
+            "cacheVariables": {
+                "RECASTNAVIGATION_DT_POLYREF64": "ON",
+                "RECASTNAVIGATION_DT_VIRTUAL_QUERYFILTER": "ON",
+                "RECASTNAVIGATION_DEMO": "ON",
+                "RECASTNAVIGATION_TESTS": "ON"
+            }
+        },
+        {
+            "name": "minimal",
+            "displayName": "Minimal Build",
+            "description": "Minimal build with only core libraries",
+            "inherits": "release-base",
+            "cacheVariables": {
+                "RECASTNAVIGATION_DEMO": "OFF",
+                "RECASTNAVIGATION_TESTS": "OFF",
+                "RECASTNAVIGATION_EXAMPLES": "OFF"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "linux-debug",
+            "configurePreset": "linux-debug",
+            "configuration": "Debug"
+        },
+        {
+            "name": "linux-release",
+            "configurePreset": "linux-release",
+            "configuration": "Release"
+        },
+        {
+            "name": "windows-debug",
+            "configurePreset": "windows-debug",
+            "configuration": "Debug"
+        },
+        {
+            "name": "windows-release",
+            "configurePreset": "windows-release",
+            "configuration": "Release"
+        },
+        {
+            "name": "macos-debug",
+            "configurePreset": "macos-debug",
+            "configuration": "Debug"
+        },
+        {
+            "name": "macos-release",
+            "configurePreset": "macos-release",
+            "configuration": "Release"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "test-base",
+            "hidden": true,
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error",
+                "stopOnFailure": false
+            }
+        },
+        {
+            "name": "linux-debug",
+            "inherits": "test-base",
+            "configurePreset": "linux-debug"
+        },
+        {
+            "name": "linux-release",
+            "inherits": "test-base",
+            "configurePreset": "linux-release"
+        },
+        {
+            "name": "windows-debug",
+            "inherits": "test-base",
+            "configurePreset": "windows-debug"
+        },
+        {
+            "name": "windows-release",
+            "inherits": "test-base",
+            "configurePreset": "windows-release"
+        },
+        {
+            "name": "macos-debug",
+            "inherits": "test-base",
+            "configurePreset": "macos-debug"
+        },
+        {
+            "name": "macos-release",
+            "inherits": "test-base",
+            "configurePreset": "macos-release"
+        }
+    ],
+    "packagePresets": [
+        {
+            "name": "package-base",
+            "hidden": true,
+            "generators": [
+                "TGZ",
+                "ZIP"
+            ],
+            "packageDirectory": "${sourceDir}/package"
+        },
+        {
+            "name": "linux-release",
+            "inherits": "package-base",
+            "configurePreset": "linux-release"
+        },
+        {
+            "name": "windows-release",
+            "inherits": "package-base",
+            "configurePreset": "windows-release"
+        },
+        {
+            "name": "macos-release",
+            "inherits": "package-base",
+            "configurePreset": "macos-release"
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "ci-linux",
+            "displayName": "CI Workflow - Linux",
+            "description": "Complete CI workflow for Linux",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "linux-release"
+                },
+                {
+                    "type": "build",
+                    "name": "linux-release"
+                },
+                {
+                    "type": "test",
+                    "name": "linux-release"
+                }
+            ]
+        },
+        {
+            "name": "ci-windows",
+            "displayName": "CI Workflow - Windows",
+            "description": "Complete CI workflow for Windows",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "windows-release"
+                },
+                {
+                    "type": "build",
+                    "name": "windows-release"
+                },
+                {
+                    "type": "test",
+                    "name": "windows-release"
+                }
+            ]
+        },
+        {
+            "name": "ci-macos",
+            "displayName": "CI Workflow - macOS",
+            "description": "Complete CI workflow for macOS",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "macos-release"
+                },
+                {
+                    "type": "build",
+                    "name": "macos-release"
+                },
+                {
+                    "type": "test",
+                    "name": "macos-release"
+                }
+            ]
+        }
+    ]
+}

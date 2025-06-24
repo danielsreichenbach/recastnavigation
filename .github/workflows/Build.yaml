@@ -19,8 +19,13 @@ jobs:
     steps:
     - uses: actions/checkout@v3
 
-    - name: Setup SDL2
-      uses: ./.github/actions/setup-sdl2-macos
+    - name: Download & install SDL
+      run: |
+        curl -L -o SDL3.dmg https://github.com/libsdl-org/SDL/releases/download/release-3.2.16/SDL3-3.2.16.dmg
+        hdiutil attach SDL3.dmg
+        cp -r /Volumes/SDL3/SDL3.framework RecastDemo/Bin
+        hdiutil detach /Volumes/SDL3
+        rm SDL3.dmg
 
     - name: Download & install premake
       working-directory: RecastDemo
@@ -53,15 +58,24 @@ jobs:
 
     steps:
     - uses: actions/checkout@v3
-
-    - name: Setup SDL2
-      uses: ./.github/actions/setup-sdl2-macos
+    - name: Download & install SDL
+      run: |
+        curl -L -o SDL3.dmg https://github.com/libsdl-org/SDL/releases/download/release-3.2.16/SDL3-3.2.16.dmg
+        hdiutil attach SDL3.dmg
+        cp -r /Volumes/SDL3/SDL3.framework ${{github.workspace}}/RecastDemo/Bin/
+        hdiutil detach /Volumes/SDL3
+        rm SDL3.dmg
 
     - name: Configure CMake
-      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{matrix.conf}}
+      run: |
+        if [ "${{matrix.conf}}" = "Debug" ]; then
+          cmake --preset macos-debug
+        else
+          cmake --preset macos-release
+        fi
 
     - name: Build
-      run: cmake --build ${{github.workspace}}/build --config ${{matrix.conf}}
+      run: cmake --build build/macos-${{matrix.conf}} --config ${{matrix.conf}}
 
   linux-premake:
     strategy:
@@ -75,12 +89,10 @@ jobs:
     steps:
     - uses: actions/checkout@v3
 
-    - name: Setup SDL2
-      uses: ./.github/actions/setup-sdl2-linux
-
-    - name: Install clang
+    - name: Install dependencies
       run: |
-        sudo apt-get install -y clang
+        sudo apt-get update
+        sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libsdl3-dev clang gcc
         clang --version
 
     - name: Download & Install premake
@@ -111,19 +123,21 @@ jobs:
     steps:
     - uses: actions/checkout@v3
 
-    - name: Setup SDL2
-      uses: ./.github/actions/setup-sdl2-linux
-
-    - name: Install clang
+    - name: Install dependencies
       run: |
-        sudo apt-get install -y clang
-        clang --version
+        sudo apt-get update
+        sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libsdl3-dev
 
     - name: Configure CMake
-      run: cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{matrix.conf}} -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+      run: |
+        if [ "${{matrix.conf}}" = "Debug" ]; then
+          cmake --preset linux-debug
+        else
+          cmake --preset linux-release
+        fi
 
     - name: Build
-      run: cmake --build ${{github.workspace}}/build --config ${{matrix.conf}}
+      run: cmake --build build/linux-${{matrix.conf}} --config ${{matrix.conf}}
 
   windows-premake:
     strategy:
@@ -147,8 +161,14 @@ jobs:
       with:
         vs-version: ${{matrix.version-range}}
 
-    - name: Setup SDL2
-      uses: ./.github/actions/setup-sdl2-windows
+    - name: Download and Install SDL
+      working-directory: RecastDemo/Contrib
+      shell: pwsh
+      run: |
+        (new-object System.Net.WebClient).DownloadFile("https://github.com/libsdl-org/SDL/releases/download/release-3.2.16/SDL3-3.2.16-win32-x64.zip","${{github.workspace}}/RecastDemo/Contrib/SDL.zip")
+        tar -xf SDL.zip
+        ren SDL3-3.2.16 SDL
+        del SDL.zip
 
     - name: Download and Install Premake
       working-directory: RecastDemo
@@ -183,11 +203,23 @@ jobs:
     steps:
     - uses: actions/checkout@v3
 
-    - name: Setup SDL2
-      uses: ./.github/actions/setup-sdl2-windows
+    - name: Download and Install SDL
+      working-directory: RecastDemo/Contrib
+      shell: pwsh
+      run: |
+        (new-object System.Net.WebClient).DownloadFile("https://github.com/libsdl-org/SDL/releases/download/release-3.2.16/SDL3-3.2.16-win32-x64.zip","${{github.workspace}}/RecastDemo/Contrib/SDL.zip")
+        tar -xf SDL.zip
+        ren SDL3-3.2.16 SDL
+        del SDL.zip
 
     - name: Configure CMake
-      run: cmake -G "${{matrix.cmake-generator}}" -B ${{github.workspace}}/build -D CMAKE_BUILD_TYPE=${{matrix.conf}} -D CMAKE_INSTALL_PREFIX=${{github.workspace}}/build
+      shell: pwsh
+      run: |
+        if ("${{matrix.conf}}" -eq "Debug") {
+          cmake --preset windows-debug
+        } else {
+          cmake --preset windows-release
+        }
 
     - name: Build with CMake
-      run: cmake --build ${{github.workspace}}/build --config ${{matrix.conf}}
+      run: cmake --build build/windows-${{matrix.conf}} --config ${{matrix.conf}}

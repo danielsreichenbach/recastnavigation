@@ -395,6 +395,19 @@ void dtClosestPtPointTriangle(float* closest, const float* p,
 ///  @param[out]	h		The resulting height.
 bool dtClosestHeightPointTriangle(const float* p, const float* a, const float* b, const float* c, float& h);
 
+/// Determines if a 2D segment intersects a convex polygon and returns intersection details.
+/// @param[in]		p0		The start point of the segment. [(x, y, z)]
+/// @param[in]		p1		The end point of the segment. [(x, y, z)]
+/// @param[in]		verts	The polygon vertices in counter-clockwise order. [(x, y, z) * @p nverts]
+/// @param[in]		nverts	The number of vertices. [Limit: >= 3]
+/// @param[out]		tmin	The normalized parameter (0..1) where the segment enters the polygon.
+/// @param[out]		tmax	The normalized parameter (0..1) where the segment exits the polygon.
+/// @param[out]		segMin	The index of the polygon edge where the segment enters.
+/// @param[out]		segMax	The index of the polygon edge where the segment exits.
+/// @return True if the segment intersects the polygon.
+/// @par
+/// All calculations are performed on the xz-plane, so the y-values are ignored.
+/// The polygon vertices must be in counter-clockwise order when viewed from above (positive y looking down).
 bool dtIntersectSegmentPoly2D(const float* p0, const float* p1,
 							  const float* verts, int nverts,
 							  float& tmin, float& tmax,
