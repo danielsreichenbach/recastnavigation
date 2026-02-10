@@ -181,7 +181,8 @@
             "cacheVariables": {
                 "RECASTNAVIGATION_DEMO": "OFF",
                 "RECASTNAVIGATION_TESTS": "OFF",
-                "RECASTNAVIGATION_EXAMPLES": "OFF"
+                "RECASTNAVIGATION_EXAMPLES": "OFF",
+                "RECASTNAVIGATION_CLI": "OFF"
             }
         }
     ],
