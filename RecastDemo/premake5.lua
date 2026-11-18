@@ -94,7 +94,7 @@ project "Contrib"
 		"../RecastDemo/Contrib/fastlz/*.c",
 		"../RecastDemo/Contrib/imgui/*.cpp",
 		"../RecastDemo/Contrib/implot/*.cpp",
-		"../RecastDemo/Contrib/imgui/backends/imgui_impl_sdl2.cpp",
+		"../RecastDemo/Contrib/imgui/backends/imgui_impl_sdl3.cpp",
 		"../RecastDemo/Contrib/imgui/backends/imgui_impl_opengl2.cpp",
 	}
 

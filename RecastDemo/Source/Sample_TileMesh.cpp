@@ -18,13 +18,14 @@
 
 #include "Sample_TileMesh.h"
 
+#include <cmath>
 #include "DetourDebugDraw.h"
 #include "DetourNavMesh.h"
 #include "DetourNavMeshBuilder.h"
 #include "InputGeom.h"
 #include "PartitionedMesh.h"
 #include "RecastDebugDraw.h"
-#include "SDL_opengl.h"
+#include <SDL3/SDL_opengl.h>
 #include "Tool_ConvexVolume.h"
 #include "Tool_Crowd.h"
 #include "Tool_NavMeshPrune.h"

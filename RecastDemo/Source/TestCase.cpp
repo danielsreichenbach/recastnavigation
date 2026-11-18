@@ -20,7 +20,7 @@
 
 #include "DetourCommon.h"
 #include "DetourNavMeshQuery.h"
-#include "SDL_opengl.h"
+#include <SDL3/SDL_opengl.h>
 #include "SampleInterfaces.h"
 #include "imguiHelpers.h"
 

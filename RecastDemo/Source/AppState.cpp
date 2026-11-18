@@ -1,6 +1,7 @@
 #include "AppState.h"
 #include "InputGeom.h"
-#include "SDL_opengl.h"
+#include <SDL3/SDL_opengl.h>
+#include <cmath>
 #include "Sample.h"
 
 #ifdef __APPLE__
@@ -39,7 +40,7 @@ void AppState::resetCamera()
 void AppState::updateWindowSize()
 {
 	SDL_GetWindowSize(window, &width, &height);
-	SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
+	SDL_GetWindowSizeInPixels(window, &drawableWidth, &drawableHeight);
 
 	glViewport(0, 0, drawableWidth, drawableHeight);
 	glGetIntegerv(GL_VIEWPORT, viewport);

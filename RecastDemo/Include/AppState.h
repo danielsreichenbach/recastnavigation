@@ -1,6 +1,6 @@
 #pragma once
 
-#include "SDL.h"
+#include <SDL3/SDL.h>
 #include "SampleInterfaces.h"
 
 #include <memory>
@@ -33,11 +33,11 @@ struct AppState
 
 	// Time
 	float timeAcc = 0.0f;
-	Uint32 prevFrameTime = 0;
+	uint64_t prevFrameTime = 0;
 
 	// Input
-	int mousePos[2]{0, 0};
-	int origMousePos[2]{0, 0};  // Used to compute mouse movement totals across frames.
+	float mousePos[2]{0, 0};
+	float origMousePos[2]{0, 0};  // Used to compute mouse movement totals across frames.
 
 	// Camera
 	float cameraEulers[2]{45, -45};
