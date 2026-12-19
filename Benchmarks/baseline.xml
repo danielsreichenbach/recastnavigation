@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Catch2TestRun name="Benchmarks" rng-seed="2019200255" xml-format-version="3" catch2-version="3.12.0">
+  <TestCase name="navmesh queries" tags="[benchmark][query]" filename="/home/runner/work/recastnavigation/recastnavigation/Benchmarks/Bench_NavMesh.cpp" line="244">
+    <BenchmarkResults name="findNearestPoly" samples="100" resamples="100000" iterations="59" clockResolution="24.102" estimatedDuration="2.419e+06">
+      <!-- All values in nano seconds -->
+      <mean value="427.844" lowerBound="417.906" upperBound="443.161" ci="0.95"/>
+      <standardDeviation value="61.9068" lowerBound="44.0716" upperBound="81.1549" ci="0.95"/>
+      <outliers variance="0.893955" lowMild="0" lowSevere="0" highMild="0" highSevere="13"/>
+    </BenchmarkResults>
+    <BenchmarkResults name="findPath" samples="100" resamples="100000" iterations="61" clockResolution="24.102" estimatedDuration="2.4095e+06">
+      <!-- All values in nano seconds -->
+      <mean value="397.882" lowerBound="392.953" upperBound="407.866" ci="0.95"/>
+      <standardDeviation value="34.4338" lowerBound="18.9878" upperBound="55.4412" ci="0.95"/>
+      <outliers variance="0.738265" lowMild="0" lowSevere="0" highMild="1" highSevere="7"/>
+    </BenchmarkResults>
+    <OverallResult success="true" skips="0"/>
+  </TestCase>
+  <TestCase name="rcTempVector vs std::vector" tags="[benchmark][micro]" filename="/home/runner/work/recastnavigation/recastnavigation/Benchmarks/Bench_Micro.cpp" line="19">
+    <BenchmarkResults name="rcTempVector&lt;int>::push_back" samples="100" resamples="100000" iterations="1" clockResolution="24.102" estimatedDuration="3.8667e+06">
+      <!-- All values in nano seconds -->
+      <mean value="39881.2" lowerBound="39005.7" upperBound="41183.4" ci="0.95"/>
+      <standardDeviation value="5405.29" lowerBound="3984.34" upperBound="7224.12" ci="0.95"/>
+      <outliers variance="0.873413" lowMild="0" lowSevere="0" highMild="0" highSevere="17"/>
+    </BenchmarkResults>
+    <BenchmarkResults name="rcTempVector&lt;int>::push_back (reserved)" samples="100" resamples="100000" iterations="1" clockResolution="24.102" estimatedDuration="2.7737e+06">
+      <!-- All values in nano seconds -->
+      <mean value="27385.5" lowerBound="27208.4" upperBound="27725.9" ci="0.95"/>
+      <standardDeviation value="1200.9" lowerBound="712.285" upperBound="1849.62" ci="0.95"/>
+      <outliers variance="0.414976" lowMild="0" lowSevere="0" highMild="0" highSevere="13"/>
+    </BenchmarkResults>
+    <BenchmarkResults name="rcTempVector&lt;int>::resize" samples="100" resamples="100000" iterations="8" clockResolution="24.102" estimatedDuration="2.7536e+06">
+      <!-- All values in nano seconds -->
+      <mean value="3457.35" lowerBound="3427.56" upperBound="3522.06" ci="0.95"/>
+      <standardDeviation value="214.93" lowerBound="113.804" upperBound="344.704" ci="0.95"/>
+      <outliers variance="0.594956" lowMild="0" lowSevere="0" highMild="4" highSevere="9"/>
+    </BenchmarkResults>
+    <BenchmarkResults name="std::vector&lt;int>::push_back" samples="100" resamples="100000" iterations="1" clockResolution="24.102" estimatedDuration="3.7707e+06">
+      <!-- All values in nano seconds -->
+      <mean value="38105.2" lowerBound="37588.1" upperBound="39200" ci="0.95"/>
+      <standardDeviation value="3679.09" lowerBound="1946.49" upperBound="6276.14" ci="0.95"/>
+      <outliers variance="0.779539" lowMild="0" lowSevere="0" highMild="3" highSevere="9"/>
+    </BenchmarkResults>
+    <BenchmarkResults name="std::vector&lt;int>::push_back (reserved)" samples="100" resamples="100000" iterations="1" clockResolution="24.102" estimatedDuration="2.7493e+06">
+      <!-- All values in nano seconds -->
+      <mean value="27354" lowerBound="27180.7" upperBound="27741.6" ci="0.95"/>
+      <standardDeviation value="1254.61" lowerBound="688.119" upperBound="2032.02" ci="0.95"/>
+      <outliers variance="0.434959" lowMild="0" lowSevere="0" highMild="0" highSevere="16"/>
+    </BenchmarkResults>
+    <BenchmarkResults name="std::vector&lt;int>::resize" samples="100" resamples="100000" iterations="7" clockResolution="24.102" estimatedDuration="2.4115e+06">
+      <!-- All values in nano seconds -->
+      <mean value="3452.06" lowerBound="3425.22" upperBound="3515.78" ci="0.95"/>
+      <standardDeviation value="204.043" lowerBound="91.6165" upperBound="344.318" ci="0.95"/>
+      <outliers variance="0.564955" lowMild="0" lowSevere="0" highMild="2" highSevere="8"/>
+    </BenchmarkResults>
+    <OverallResult success="true" skips="0"/>
+  </TestCase>
+  <TestCase name="navmesh build pipeline" tags="[benchmark][pipeline]" filename="/home/runner/work/recastnavigation/recastnavigation/Benchmarks/Bench_NavMesh.cpp" line="228">
+    <BenchmarkResults name="buildNavMesh 64x64" samples="100" resamples="100000" iterations="1" clockResolution="24.102" estimatedDuration="4.5457e+08">
+      <!-- All values in nano seconds -->
+      <mean value="4.59231e+06" lowerBound="4.5578e+06" upperBound="4.72297e+06" ci="0.95"/>
+      <standardDeviation value="298593" lowerBound="76557.3" upperBound="686191" ci="0.95"/>
+      <outliers variance="0.615331" lowMild="0" lowSevere="0" highMild="2" highSevere="12"/>
+    </BenchmarkResults>
+    <OverallResult success="true" skips="0"/>
+  </TestCase>
+  <OverallResults successes="4" failures="0" expectedFailures="0" skips="0"/>
+  <OverallResultsCases successes="3" failures="0" expectedFailures="0" skips="0"/>
+</Catch2TestRun>
