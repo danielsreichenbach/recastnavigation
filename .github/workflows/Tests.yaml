@@ -7,110 +7,6 @@ on:
     branches: [ "**" ]
 
 jobs:
-  macos-tests:
-    runs-on: macos-latest
-
-    steps:
-    - uses: actions/checkout@v3
-
-    - name: Download & install SDL
-      run: |
-        curl -L -o SDL3.dmg https://github.com/libsdl-org/SDL/releases/download/release-3.2.16/SDL3-3.2.16.dmg
-        hdiutil attach SDL3.dmg
-        cp -r /Volumes/SDL3/SDL3.framework RecastDemo/Bin
-        hdiutil detach /Volumes/SDL3
-        rm SDL3.dmg
-
-    - name: Download & install premake
-      working-directory: RecastDemo
-      run: |
-        curl -L -o premake.tar.gz https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-macosx.tar.gz
-        tar -xzf premake.tar.gz
-        rm premake.tar.gz
-        chmod 777 ./premake5
-
-    - name: Run premake
-      working-directory: RecastDemo
-      run: ./premake5 xcode4
-
-    - name: Build Unit Tests With Xcode
-      working-directory: RecastDemo/Build/xcode4/
-      run: xcodebuild -scheme Tests -configuration Debug -project Tests.xcodeproj build
-
-    - name: Run unit tests
-      working-directory: RecastDemo/Bin
-      run: ./Tests --verbosity high --success
-
-  linux-tests:
-    runs-on: ubuntu-latest
-
-    steps:
-    - uses: actions/checkout@v3
-
-    - name: Install dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libsdl3-dev clang
-        clang --version
-
-    - name: Download & Install premake
-      working-directory: RecastDemo
-      run: |
-        curl -L -o premake.tar.gz https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-linux.tar.gz
-        tar -xzf premake.tar.gz
-        rm premake.tar.gz
-        chmod 777 ./premake5
-
-    - name: Run premake
-      working-directory: RecastDemo
-      run: ./premake5 --cc=clang gmake
-
-    - name: Build
-      working-directory: RecastDemo/Build/gmake
-      run: make config=debug verbose=true
-
-    - name: Run Tests
-      working-directory: RecastDemo/Bin
-      run: ./Tests --verbosity high --success
-
-  windows-tests:
-    runs-on: windows-2022
-
-    steps:
-    - uses: actions/checkout@v3
-
-    - name: Add msbuild to PATH
-      uses: microsoft/setup-msbuild@v1.1
-
-    - name: Download and Install SDL
-      working-directory: RecastDemo/Contrib
-      shell: pwsh
-      run: |
-        (new-object System.Net.WebClient).DownloadFile("https://github.com/libsdl-org/SDL/releases/download/release-3.2.16/SDL3-3.2.16-win32-x64.zip","${{github.workspace}}/RecastDemo/Contrib/SDL.zip")
-        tar -xf SDL.zip
-        ren SDL3-3.2.16 SDL
-        del SDL.zip
-
-    - name: Download and Install Premake
-      working-directory: RecastDemo
-      shell: pwsh
-      run: |
-        (new-object System.Net.WebClient).DownloadFile("https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-windows.zip","${{github.workspace}}/RecastDemo/premake.zip")
-        tar -xf premake.zip
-        del premake.zip
-
-    - name: Run Premake
-      working-directory: RecastDemo
-      run: ./premake5.exe vs2022
-
-    - name: Build
-      working-directory: RecastDemo/Build/vs2022
-      run: msbuild Tests.vcxproj -property:Configuration=Debug -property:Platform=x64
-
-    - name: Run Tests
-      working-directory: RecastDemo/Bin/
-      run: ./Tests.exe --verbosity high --success
-
   macos-cmake-tests:
     runs-on: macos-latest
 
@@ -132,7 +28,7 @@ jobs:
       run: cmake --build build/macos-debug --target Tests
 
     - name: Run Tests
-      run: ctest --preset macos-debug --output-on-failure
+      run: ctest --preset macos-debug --output-on-failure -L unit
 
   linux-cmake-tests:
     runs-on: ubuntu-latest
@@ -152,7 +48,7 @@ jobs:
       run: cmake --build build/linux-debug --target Tests
 
     - name: Run Tests
-      run: ctest --preset linux-debug --output-on-failure
+      run: ctest --preset linux-debug --output-on-failure -L unit
 
   windows-cmake-tests:
     runs-on: windows-2022
@@ -176,4 +72,4 @@ jobs:
       run: cmake --build build/windows-debug --target Tests
 
     - name: Run Tests
-      run: ctest --preset windows-debug --output-on-failure
+      run: ctest --preset windows-debug --output-on-failure -L unit

@@ -7,46 +7,6 @@ on:
     branches: [ "**" ]
 
 jobs:
-  macOS-premake:
-    strategy:
-      matrix:
-        conf:
-          - Debug
-          - Release
-
-    runs-on: macos-latest
-
-    steps:
-    - uses: actions/checkout@v3
-
-    - name: Download & install SDL
-      run: |
-        curl -L -o SDL3.dmg https://github.com/libsdl-org/SDL/releases/download/release-3.2.16/SDL3-3.2.16.dmg
-        hdiutil attach SDL3.dmg
-        cp -r /Volumes/SDL3/SDL3.framework RecastDemo/Bin
-        hdiutil detach /Volumes/SDL3
-        rm SDL3.dmg
-
-    - name: Download & install premake
-      working-directory: RecastDemo
-      run: |
-        curl -L -o premake.tar.gz https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-macosx.tar.gz
-        tar -xzf premake.tar.gz
-        rm premake.tar.gz
-        chmod 777 ./premake5
-
-    - name: Run premake
-      working-directory: RecastDemo
-      run: ./premake5 xcode4
-
-    - name: Build With Xcode
-      working-directory: RecastDemo/Build/xcode4/
-      run: xcodebuild -scheme RecastDemo -configuration ${{matrix.conf}} -project RecastDemo.xcodeproj build
-
-    - name: Build Unit Tests With Xcode
-      working-directory: RecastDemo/Build/xcode4/
-      run: xcodebuild -scheme Tests -configuration ${{matrix.conf}} -project Tests.xcodeproj build
-
   macos-cmake:
     strategy:
       matrix:
@@ -77,40 +37,6 @@ jobs:
     - name: Build
       run: cmake --build build/macos-${{matrix.conf}} --config ${{matrix.conf}}
 
-  linux-premake:
-    strategy:
-      matrix:
-        conf:
-          - debug
-          - release
-
-    runs-on: ubuntu-latest
-
-    steps:
-    - uses: actions/checkout@v3
-
-    - name: Install dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libsdl3-dev clang gcc
-        clang --version
-
-    - name: Download & Install premake
-      working-directory: RecastDemo
-      run: |
-        curl -L -o premake.tar.gz https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-linux.tar.gz
-        tar -xzf premake.tar.gz
-        rm premake.tar.gz
-        chmod 777 ./premake5
-
-    - name: Run premake
-      working-directory: RecastDemo
-      run: ./premake5 --cc=clang gmake
-
-    - name: Build
-      working-directory: RecastDemo/Build/gmake
-      run: make config=${{matrix.conf}} verbose=true
-
   linux-cmake:
     strategy:
       matrix:
@@ -138,53 +64,6 @@ jobs:
 
     - name: Build
       run: cmake --build build/linux-${{matrix.conf}} --config ${{matrix.conf}}
-
-  windows-premake:
-    strategy:
-      matrix:
-        conf:
-          - Debug
-          - Release
-        vs-version:
-          - vs2022
-        include:
-          - vs-version: vs2022
-            version-range: '17.0'
-
-    runs-on: windows-latest
-
-    steps:
-    - uses: actions/checkout@v3
-
-    - name: Add msbuild to PATH
-      uses: microsoft/setup-msbuild@v1.1
-      with:
-        vs-version: ${{matrix.version-range}}
-
-    - name: Download and Install SDL
-      working-directory: RecastDemo/Contrib
-      shell: pwsh
-      run: |
-        (new-object System.Net.WebClient).DownloadFile("https://github.com/libsdl-org/SDL/releases/download/release-3.2.16/SDL3-3.2.16-win32-x64.zip","${{github.workspace}}/RecastDemo/Contrib/SDL.zip")
-        tar -xf SDL.zip
-        ren SDL3-3.2.16 SDL
-        del SDL.zip
-
-    - name: Download and Install Premake
-      working-directory: RecastDemo
-      shell: pwsh
-      run: |
-        (new-object System.Net.WebClient).DownloadFile("https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-windows.zip","${{github.workspace}}/RecastDemo/premake.zip")
-        tar -xf premake.zip
-        del premake.zip
-
-    - name: Run Premake
-      working-directory: RecastDemo
-      run: ./premake5.exe ${{matrix.vs-version}}
-
-    - name: Build
-      working-directory: RecastDemo/Build/${{matrix.vs-version}}
-      run: msbuild RecastDemo.vcxproj -property:Configuration=${{matrix.conf}} -property:Platform=x64
 
   windows-cmake:
     strategy:

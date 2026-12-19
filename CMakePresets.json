@@ -69,6 +69,27 @@
             }
         },
         {
+            "name": "linux-fuzz",
+            "displayName": "Linux Fuzz (Clang libFuzzer + ASan)",
+            "description": "Clang build with libFuzzer and AddressSanitizer for the Fuzz/ targets",
+            "inherits": "debug-base",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "clang",
+                "CMAKE_CXX_COMPILER": "clang++",
+                "RECASTNAVIGATION_FUZZ": "ON",
+                "RECASTNAVIGATION_DEMO": "OFF",
+                "RECASTNAVIGATION_CLI": "OFF",
+                "RECASTNAVIGATION_TESTS": "OFF",
+                "CMAKE_C_FLAGS": "-fsanitize=fuzzer-no-link,address -fno-omit-frame-pointer -g",
+                "CMAKE_CXX_FLAGS": "-fsanitize=fuzzer-no-link,address -fno-omit-frame-pointer -g"
+            }
+        },
+        {
             "name": "windows-debug",
             "displayName": "Windows Debug (MSVC)",
             "description": "Debug build for Windows with MSVC",
@@ -182,7 +203,8 @@
                 "RECASTNAVIGATION_DEMO": "OFF",
                 "RECASTNAVIGATION_TESTS": "OFF",
                 "RECASTNAVIGATION_EXAMPLES": "OFF",
-                "RECASTNAVIGATION_CLI": "OFF"
+                "RECASTNAVIGATION_CLI": "OFF",
+                "RECASTNAVIGATION_BENCHMARKS": "OFF"
             }
         }
     ],

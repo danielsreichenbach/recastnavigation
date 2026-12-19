@@ -37,6 +37,6 @@ Yes and no: recast provides a `log(...)` function through `rcContext`. There are
 
 ## What are the dependencies for RecastDemo?
 
-* SDL 2
+* SDL 3
 * OpenGL
 * GLU

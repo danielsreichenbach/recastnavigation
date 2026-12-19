@@ -1,5 +1,5 @@
 #include "Recast.h"
-#include "catch2/catch_amalgamated.hpp"
+#include "catch2/catch_all.hpp"
 
 TEST_CASE("rcAddSpan", "[recast][rasterization]")
 {

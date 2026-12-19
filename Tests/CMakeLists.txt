@@ -19,7 +19,6 @@ target_sources(Tests
         DetourCrowd/Tests_DetourPathCorridor.cpp
         DetourCrowd/Tests_DetourCrowd.cpp
         DetourTileCache/Tests_DetourTileCache.cpp
-        Recast/Bench_rcVector.cpp
         Recast/Tests_Alloc.cpp
         Recast/Tests_Recast.cpp
         Recast/Tests_RecastFilter.cpp
@@ -48,16 +47,21 @@ target_link_libraries(Tests
         RecastNavigation::DetourTileCache
 )
 
-# Find or use bundled Catch2
+# Catch2: prefer a system package, otherwise fetch the pinned release.
 find_package(Catch2 3 QUIET)
-if(Catch2_FOUND)
-    message(STATUS "Using system Catch2")
-    target_link_libraries(Tests PRIVATE Catch2::Catch2WithMain)
-else()
-    message(STATUS "Using bundled Catch2")
-    target_include_directories(Tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Contrib)
-    target_sources(Tests PRIVATE Contrib/catch2/catch_amalgamated.cpp)
+if(NOT Catch2_FOUND)
+    include(FetchContent)
+    message(STATUS "Catch2 not found locally, fetching v3.12.0")
+    # Do not build Catch2's own test suite; it is not needed here.
+    set(CATCH_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(Catch2
+        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+        GIT_TAG        v3.12.0
+        GIT_SHALLOW    TRUE
+    )
+    FetchContent_MakeAvailable(Catch2)
 endif()
+target_link_libraries(Tests PRIVATE Catch2::Catch2WithMain)
 
 # Platform-specific settings
 if(MSVC)

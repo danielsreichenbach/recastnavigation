@@ -26,6 +26,8 @@ option(RECASTNAVIGATION_DEMO "Build RecastDemo sample application" ON)
 option(RECASTNAVIGATION_TESTS "Build unit tests" ON)
 option(RECASTNAVIGATION_EXAMPLES "Build example applications" ON)
 option(RECASTNAVIGATION_CLI "Build RecastCLI command-line tool" ON)
+option(RECASTNAVIGATION_FUZZ "Build libFuzzer fuzz targets (Clang only)" OFF)
+option(RECASTNAVIGATION_BENCHMARKS "Build performance benchmarks" ON)
 option(RECASTNAVIGATION_DT_POLYREF64 "Use 64-bit polygon references instead of 32-bit for Detour" OFF)
 option(RECASTNAVIGATION_DT_VIRTUAL_QUERYFILTER "Enable virtual dispatch for dtQueryFilter to support custom filters" OFF)
 
@@ -126,6 +128,12 @@ add_subdirectory(DetourCrowd)
 add_subdirectory(DetourTileCache)
 add_subdirectory(DebugUtils)
 
+# Enable CTest for the test and benchmark targets. This must run before either
+# subdirectory is added, since both register tests with add_test().
+if(RECASTNAVIGATION_TESTS OR RECASTNAVIGATION_BENCHMARKS)
+    enable_testing()
+endif()
+
 # Add optional components
 if(RECASTNAVIGATION_DEMO)
     add_subdirectory(RecastDemo)
@@ -135,8 +143,15 @@ if(RECASTNAVIGATION_CLI)
     add_subdirectory(RecastCLI)
 endif()
 
+if(RECASTNAVIGATION_FUZZ)
+    add_subdirectory(Fuzz)
+endif()
+
+if(RECASTNAVIGATION_BENCHMARKS)
+    add_subdirectory(Benchmarks)
+endif()
+
 if(RECASTNAVIGATION_TESTS)
-    enable_testing()
     add_subdirectory(Tests)
 endif()
 
@@ -202,6 +217,8 @@ message(STATUS "  Build shared libs: ${BUILD_SHARED_LIBS}")
 message(STATUS "  Build demo: ${RECASTNAVIGATION_DEMO}")
 message(STATUS "  Build tests: ${RECASTNAVIGATION_TESTS}")
 message(STATUS "  Build CLI: ${RECASTNAVIGATION_CLI}")
+message(STATUS "  Build fuzz targets: ${RECASTNAVIGATION_FUZZ}")
+message(STATUS "  Build benchmarks: ${RECASTNAVIGATION_BENCHMARKS}")
 message(STATUS "  64-bit polyrefs: ${RECASTNAVIGATION_DT_POLYREF64}")
 message(STATUS "  Virtual query filter: ${RECASTNAVIGATION_DT_VIRTUAL_QUERYFILTER}")
 message(STATUS "  Enable asserts: ${RECASTNAVIGATION_ENABLE_ASSERTS}")

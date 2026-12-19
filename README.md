@@ -24,7 +24,10 @@ Recast Navigation is divided into multiple modules, each contained in its own fo
 - `DetourCrowd/` - Agent movement, collision avoidance, and crowd simulation
 - `DebugUtils/` - API for drawing debug visualizations of navigation data and behavior
 - `Tests/` - Unit tests
+- `Benchmarks/` - Performance benchmarks using Catch2's benchmarking
+- `Fuzz/` - libFuzzer targets for Recast and Detour
 - `RecastDemo/` - Standalone, comprehensive demo app showcasing all aspects of Recast & Detour's functionality
+- `RecastCLI/` - Command-line tool for navmesh generation and pathfinding
 
 ## ⚡ Getting Started
 

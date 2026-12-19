@@ -1,0 +1,43 @@
+name: Fuzz
+
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+    branches: [ "**" ]
+
+jobs:
+  linux-fuzz-replay:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Install clang
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang ninja-build
+
+    - name: Configure
+      run: cmake --preset linux-fuzz
+
+    - name: Build fuzz targets
+      run: cmake --build build/linux-fuzz --target fuzz_detour_navmesh fuzz_recast_pipeline
+
+    - name: Replay corpus (regression gate)
+      run: |
+        status=0
+        replay() {
+          target="$1"; corpus="$2"
+          for seed in Fuzz/corpus/$corpus/seed*.bin; do
+            [ -e "$seed" ] || continue
+            echo "Replaying $seed against $target"
+            if ! "./build/linux-fuzz/bin/$target" "$seed" >/dev/null 2>&1; then
+              echo "::error::$target crashed on $seed"
+              status=1
+            fi
+          done
+        }
+        replay fuzz_detour_navmesh detour_navmesh
+        replay fuzz_recast_pipeline recast_pipeline
+        exit $status

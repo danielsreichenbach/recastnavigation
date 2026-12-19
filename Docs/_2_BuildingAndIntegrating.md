@@ -2,36 +2,34 @@
 
 Recast is designed to be integrated into your project as source files and built with whatever build system you use.
 
-For building RecastDemo and for Recast library development there are [premake5](http://premake.github.io/) and [cmake](https://cmake.org/) build scripts.  Premake5 is recommended unless you're already familiar with cmake.
+Use [CMake](https://cmake.org/) (3.22 or newer) to build RecastDemo, the libraries, and the tests. The repository ships CMake presets for common platforms.
 
 ## Building RecastDemo
 
-While Recast and Detour don't require any dependencies, RecastDemo requires SDL (not included), and the unit tests rely on Catch2 (included in the repository).
+Recast and Detour have no dependencies. RecastDemo requires SDL3 and OpenGL. The tests use Catch2, which CMake downloads automatically with FetchContent. You can also point CMake at a system Catch2 package with `find_package`.
 
-The following steps outline the process to install SDL2 in the appropriate location and build RecastDemo with Premake and your local .  Before you begin, you'll need to [download](https://github.com/premake/premake-core/releases) and install premake5 and ensure that the `premake5` executable location is included in your system path.
-
-You can also reference the github actions build script `.github/Build.yaml` for examples of building with specific platform and toolchain combinations.
+The steps below build RecastDemo with a CMake preset. Install SDL3 first. See `.github/workflows/Build.yaml` for examples of specific platform and toolchain combinations.
 
 ### Windows
 
-- Grab the latest SDL2 development library release from [here](https://github.com/libsdl-org/SDL) and unzip it into `RecastDemo/Contrib`.  Rename the SDL folder such that the path `RecastDemo/Contrib/SDL/lib/x86` is valid.
-- Navigate to the `RecastDemo` folder and run `premake5 vs2022`
-- Open `Build/vs2022/recastnavigation.sln` in Visual Studio 2022 or Jetbrains Rider.
-- Set `RecastDemo` as the startup project, build, and run.
+- Install SDL3 and set `SDL3_ROOT_DIR` to its location, or place it under `RecastDemo/Contrib/SDL`.
+- Run `cmake --preset windows-release`.
+- Run `cmake --build build/windows-release`.
+- Run the executable in `build/windows-release/bin`, or open the generated solution in Visual Studio 2022.
 
 ### macOS
 
-- Grab the latest SDL2 development library dmg from [here](https://github.com/libsdl-org/SDL) and place `SDL2.framework` in `RecastDemo/Bin`
-- Navigate to the `RecastDemo` folder and run `premake5 xcode4`
-- Open `Build/xcode4/recastnavigation.xcworkspace` in XCode
-- Set the RecastDemo project as the target and build.
+- Install SDL3, for example with `brew install sdl3`.
+- Run `cmake --preset macos-release`.
+- Run `cmake --build build/macos-release`.
+- Run `build/macos-release/bin/RecastDemo`.
 
 ### Linux
 
-- Install SDL2 and its dependencies according to your distro's guidelines.
-- Navigate to the `RecastDemo` folder and run `premake5 gmake`
-- Navigate to `RecastDemo/Build/gmake` and run `make`
-- Navigate to `RecastDemo/Bin` and run `./RecastDemo`
+- Install SDL3 and the OpenGL development packages for your distribution, for example `libsdl3-dev libgl1-mesa-dev libglu1-mesa-dev`.
+- Run `cmake --preset linux-release`.
+- Run `cmake --build build/linux-release`.
+- Run `build/linux-release/bin/RecastDemo`.
 
 ## Preprocessor Defines
 
@@ -45,9 +43,9 @@ There are a few symbols you may wish to define when building Recast.
 
 ## Running Unit tests
 
-- Follow the instructions to build RecastDemo above.  Premake should generate another build target called "Tests".
-- Build the "Tests" project.  This will generate an executable named "Tests" in `RecastDemo/Bin/`
-- Run the "Tests" executable.  It will execute all the unit tests, indicate those that failed, and display a count of those that succeeded.  Check out the [Catch2 documentation](https://github.com/catchorg/Catch2/blob/devel/docs/command-line.md#top) for information on additional command line options.
+- Configure and build the `Tests` target, for example `cmake --preset linux-release` then `cmake --build build/linux-release --target Tests`.
+- Run the tests with CTest: `ctest --preset linux-release`. You can also run the `Tests` executable in `build/linux-release/bin` directly.
+- The executable runs all the unit tests, reports the failures, and counts the passes. Check the [Catch2 documentation](https://github.com/catchorg/Catch2/blob/devel/docs/command-line.md) for command line options.
 
 ## Integration
 
