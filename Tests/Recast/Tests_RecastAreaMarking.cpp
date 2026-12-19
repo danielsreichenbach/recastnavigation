@@ -1,5 +1,9 @@
 #include <stdio.h>
 #include <string.h>
+// MSVC only exposes M_PI from <math.h> when _USE_MATH_DEFINES is set first.
+#if defined(_MSC_VER)
+#define _USE_MATH_DEFINES
+#endif
 #include <math.h>
 #include <algorithm>
 

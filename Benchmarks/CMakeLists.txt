@@ -41,12 +41,13 @@ if(NOT Catch2_FOUND)
 endif()
 target_link_libraries(Benchmarks PRIVATE Catch2::Catch2WithMain)
 
-# Benchmarks need optimization for meaningful numbers; force Release-like flags
-# even in a Debug build so results are comparable.
+# Benchmarks need optimization for meaningful numbers. Use the build
+# configuration's own optimization flags; forcing /O2 collides with the
+# Debug runtime-check flag /RTC1 on MSVC.
 if(MSVC)
-    target_compile_options(Benchmarks PRIVATE /W4 /WX- /O2)
+    target_compile_options(Benchmarks PRIVATE /W4 /WX-)
 else()
-    target_compile_options(Benchmarks PRIVATE -Wall -Wextra -Wno-unused-parameter -O3)
+    target_compile_options(Benchmarks PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
 
 # Register with CTest under the "benchmark" label.
