@@ -19,6 +19,10 @@
 #include "AppState.h"
 #include "InputGeom.h"
 #include <SDL3/SDL.h>
+// SDL3 makes SDL_main header-only: this include renames main() to SDL_main
+// and provides the platform entry point (WinMain on Windows). It is a no-op
+// on platforms with a standard main(), so it is safe everywhere.
+#include <SDL3/SDL_main.h>
 #include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_opengl.h>
 #include "Sample.h"
