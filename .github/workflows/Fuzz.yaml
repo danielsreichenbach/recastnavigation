@@ -7,7 +7,7 @@ on:
     branches: [ "**" ]
 
 jobs:
-  linux-fuzz-replay:
+  linux-fuzz:
     runs-on: ubuntu-latest
 
     steps:
@@ -24,20 +24,32 @@ jobs:
     - name: Build fuzz targets
       run: cmake --build build/linux-fuzz --target fuzz_detour_navmesh fuzz_recast_pipeline
 
-    - name: Replay corpus (regression gate)
+    # Short random sessions seeded with the curated corpora. The tile parser
+    # is hardened (BUGS_FOUND_DURING_TESTING.md entries 8-11), so random
+    # inputs must not crash; crash files are uploaded as artifacts.
+    - name: Fuzz (random sessions, corpus-seeded)
       run: |
         status=0
-        replay() {
+        fuzz() {
           target="$1"; corpus="$2"
-          for seed in Fuzz/corpus/$corpus/seed*.bin; do
-            [ -e "$seed" ] || continue
-            echo "Replaying $seed against $target"
-            if ! "./build/linux-fuzz/bin/$target" "$seed" >/dev/null 2>&1; then
-              echo "::error::$target crashed on $seed"
-              status=1
-            fi
-          done
+          echo "Fuzzing $target for 60s (seeds: Fuzz/corpus/$corpus)"
+          if ! "./build/linux-fuzz/bin/$target" "Fuzz/corpus/$corpus" \
+               -max_total_time=60 -timeout=60 -print_final_stats=1; then
+            echo "::error::$target crashed during the fuzz session"
+            status=1
+          fi
         }
-        replay fuzz_detour_navmesh detour_navmesh
-        replay fuzz_recast_pipeline recast_pipeline
+        fuzz fuzz_detour_navmesh detour_navmesh
+        fuzz fuzz_recast_pipeline recast_pipeline
         exit $status
+
+    - name: Upload crash artifacts
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: fuzz-crashes
+        path: |
+          crash-*
+          timeout-*
+          leak-*
+        if-no-files-found: ignore

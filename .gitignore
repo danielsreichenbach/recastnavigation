@@ -60,3 +60,14 @@ build
 ## IDE files
 .idea/
 cmake-build-*/
+
+## Fuzz corpora: only curated seed inputs are tracked; libFuzzer writes
+## generated units into the corpus dirs during sessions
+Fuzz/corpus/*/*
+!Fuzz/corpus/*/seed*.bin
+
+## libFuzzer crash/timeout/leak artifacts dropped in the working tree
+crash-*
+timeout-*
+leak-*
+oom-*
