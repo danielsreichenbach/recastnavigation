@@ -22,7 +22,7 @@ jobs:
       run: |
         curl -L -o SDL3.dmg https://github.com/libsdl-org/SDL/releases/download/release-3.2.16/SDL3-3.2.16.dmg
         hdiutil attach SDL3.dmg
-        cp -r /Volumes/SDL3/SDL3/SDL3.xcframework/macos-arm64_x86_64/SDL3.framework ${{github.workspace}}/RecastDemo/Bin/
+        cp -r /Volumes/SDL3/SDL3.xcframework/macos-arm64_x86_64/SDL3.framework ${{github.workspace}}/RecastDemo/Bin/
         hdiutil detach /Volumes/SDL3
         rm SDL3.dmg
 
@@ -81,7 +81,7 @@ jobs:
           - vs-version: vs2022
             cmake-generator: Visual Studio 17 2022
 
-    runs-on: windows-latest
+    runs-on: windows-2022
 
     steps:
     - uses: actions/checkout@v3

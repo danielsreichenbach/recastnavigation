@@ -17,7 +17,7 @@ jobs:
       run: |
         curl -L -o SDL3.dmg https://github.com/libsdl-org/SDL/releases/download/release-3.2.16/SDL3-3.2.16.dmg
         hdiutil attach SDL3.dmg
-        cp -r /Volumes/SDL3/SDL3/SDL3.xcframework/macos-arm64_x86_64/SDL3.framework RecastDemo/Bin
+        cp -r /Volumes/SDL3/SDL3.xcframework/macos-arm64_x86_64/SDL3.framework RecastDemo/Bin
         hdiutil detach /Volumes/SDL3
         rm SDL3.dmg
 
