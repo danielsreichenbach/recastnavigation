@@ -35,7 +35,9 @@ jobs:
         fi
 
     - name: Build
-      run: cmake --build build/macos-${{matrix.conf}} --config ${{matrix.conf}}
+      run: |
+        conf=$(echo "${{ matrix.conf }}" | tr '[:upper:]' '[:lower:]')
+        cmake --build "build/macos-${conf}" --config "${{ matrix.conf }}"
 
   linux-cmake:
     strategy:
@@ -63,7 +65,9 @@ jobs:
         fi
 
     - name: Build
-      run: cmake --build build/linux-${{matrix.conf}} --config ${{matrix.conf}}
+      run: |
+        conf=$(echo "${{ matrix.conf }}" | tr '[:upper:]' '[:lower:]')
+        cmake --build "build/linux-${conf}" --config "${{ matrix.conf }}"
 
   windows-cmake:
     strategy:
@@ -101,4 +105,7 @@ jobs:
         }
 
     - name: Build with CMake
-      run: cmake --build build/windows-${{matrix.conf}} --config ${{matrix.conf}}
+      shell: pwsh
+      run: |
+        $conf = "${{ matrix.conf }}".ToLower()
+        cmake --build "build/windows-$conf" --config "${{ matrix.conf }}"
