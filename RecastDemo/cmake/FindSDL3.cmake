@@ -121,7 +121,9 @@ endif()
 
 
 if(WIN32 OR ANDROID OR IOS OR (APPLE AND NOT _sdl3_framework))
-	set(SDL3_EXTRA_REQUIRED SDL3_SDLMAIN_LIBRARY)
+	# SDL3 exposes SDL_main as a header-only interface (SDL_main_impl.h), so
+	# there is no SDL3main library to link. Search for it anyway, because
+	# SDL2-style packages may still ship it, but do not require it.
 	find_library(SDL3_SDLMAIN_LIBRARY
 		NAMES
 		SDL3main
