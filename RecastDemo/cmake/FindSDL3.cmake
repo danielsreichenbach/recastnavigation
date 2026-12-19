@@ -96,15 +96,18 @@ if(APPLE AND "${SDL3_LIBRARY}" MATCHES "(/[^/]+)*.framework(/.*)?$")
 	endif()
 endif()
 
+# SDL3 headers live under an "SDL3" subdirectory and are included as
+# <SDL3/SDL.h>, so the include directory must be the parent of that
+# subdirectory. Search for SDL3/SDL_events.h to land on the parent.
 find_path(SDL3_INCLUDE_DIR
 	NAMES
-	SDL_events.h # this file exists in SDL3
+	SDL3/SDL_events.h # this file exists in SDL3
 	HINTS
 	${SDL3_INCLUDE_HINTS}
 	PATHS
 	${SDL3_ROOT_DIR}
 	ENV SDL3DIR
-	PATH_SUFFIXES include include/sdl3 include/SDL3 SDL3)
+	PATH_SUFFIXES include)
 
 if(WIN32 AND SDL3_LIBRARY)
 	find_file(SDL3_RUNTIME_LIBRARY

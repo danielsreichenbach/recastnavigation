@@ -98,8 +98,14 @@ target_link_libraries(RecastDemo
 
 # Link SDL3
 if(APPLE)
-    target_link_libraries(RecastDemo PRIVATE ${SDL3_LIBRARY})
-    target_include_directories(RecastDemo SYSTEM PRIVATE ${SDL3_LIBRARY}/Headers)
+    # SDL3_LIBRARY points at the SDL3.framework bundle. Sources include
+    # <SDL3/SDL.h>, which the compiler resolves through the framework
+    # search path: with the framework's parent directory on -F, the include
+    # maps to SDL3.framework/Headers/SDL.h.
+    get_filename_component(SDL3_FW_PARENT "${SDL3_LIBRARY}" DIRECTORY)
+    target_compile_options(RecastDemo PRIVATE "-F${SDL3_FW_PARENT}")
+    target_link_options(RecastDemo PRIVATE "-F${SDL3_FW_PARENT}")
+    target_link_libraries(RecastDemo PRIVATE "-framework" "SDL3")
 elseif(TARGET SDL3::SDL3main)
     target_link_libraries(RecastDemo PRIVATE SDL3::SDL3main SDL3::SDL3)
 elseif(TARGET SDL3::SDL3)

@@ -39,7 +39,12 @@ if(WIN32)
 	target_include_directories(Contrib PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/SDL/include)
 elseif(APPLE)
 	if(SDL3_LIBRARY)
-		target_include_directories(Contrib PRIVATE ${SDL3_LIBRARY}/Headers)
+		# SDL3 is a framework bundle. imgui_impl_sdl3.cpp includes
+		# <SDL3/SDL.h>, which resolves via the framework search path:
+		# -F on the framework's parent directory maps it to
+		# SDL3.framework/Headers/SDL.h.
+		get_filename_component(SDL3_FW_PARENT "${SDL3_LIBRARY}" DIRECTORY)
+		target_compile_options(Contrib PRIVATE "-F${SDL3_FW_PARENT}")
 	endif()
 elseif(TARGET SDL3::SDL3)
 	target_link_libraries(Contrib PRIVATE SDL3::SDL3)
