@@ -106,6 +106,22 @@
             }
         },
         {
+            "name": "linux-benchmarks",
+            "displayName": "Linux Benchmarks",
+            "description": "Release build of the Benchmarks target only; demo, CLI, and tests disabled",
+            "inherits": "linux-release",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "RECASTNAVIGATION_DEMO": "OFF",
+                "RECASTNAVIGATION_CLI": "OFF",
+                "RECASTNAVIGATION_TESTS": "OFF"
+            }
+        },
+        {
             "name": "macos-debug-tests",
             "displayName": "macOS Debug (tests only)",
             "description": "Debug build for the Tests target; demo, CLI, and benchmarks disabled",
