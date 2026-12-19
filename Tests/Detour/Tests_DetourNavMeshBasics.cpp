@@ -329,6 +329,57 @@ TEST_CASE("dtNavMeshCreateParams validation", "[detour, builder]")
 	}
 }
 
+TEST_CASE("dtNavMesh::init rejects a tile with maxLinkCount == 0", "[detour, navmesh]")
+{
+	// Regression test for an out-of-bounds write in dtNavMesh::addTile, which
+	// indexed links[maxLinkCount-1] without validating maxLinkCount. Found via
+	// fuzzing. See BUGS_FOUND_DURING_TESTING.md.
+	unsigned short verts[] = { 0,0,0,  2,0,0,  2,0,2,  0,0,2 };
+	unsigned short polys[] = { 0,1,2,3,  0xffff,0xffff,0xffff,0xffff };
+	unsigned short polyFlags[] = { 1 };
+	unsigned char polyAreas[] = { 0 };
+
+	dtNavMeshCreateParams params;
+	memset(&params, 0, sizeof(params));
+	params.verts = verts;
+	params.vertCount = 4;
+	params.polys = polys;
+	params.polyFlags = polyFlags;
+	params.polyAreas = polyAreas;
+	params.polyCount = 1;
+	params.nvp = 4;
+	params.tileX = 0;
+	params.tileY = 0;
+	params.tileLayer = 0;
+	params.bmin[0] = 0.0f; params.bmin[1] = 0.0f; params.bmin[2] = 0.0f;
+	params.bmax[0] = 0.6f; params.bmax[1] = 1.0f; params.bmax[2] = 0.6f;
+	params.walkableHeight = 2.0f;
+	params.walkableRadius = 0.6f;
+	params.walkableClimb = 0.9f;
+	params.cs = 0.3f;
+	params.ch = 0.2f;
+	params.buildBvTree = true;
+
+	unsigned char* navData = NULL;
+	int navDataSize = 0;
+	REQUIRE(dtCreateNavMeshData(&params, &navData, &navDataSize) == true);
+	REQUIRE(navData != NULL);
+
+	// Sanity: a valid tile reserves links. Then corrupt the count.
+	dtMeshHeader* header = (dtMeshHeader*)navData;
+	REQUIRE(header->maxLinkCount >= 1);
+	header->maxLinkCount = 0;
+
+	// A fresh mesh must reject the malformed tile instead of corrupting memory.
+	dtNavMesh* navMesh = dtAllocNavMesh();
+	REQUIRE(navMesh != NULL);
+	dtStatus status = navMesh->init(navData, navDataSize, 0);
+	REQUIRE(dtStatusFailed(status));
+
+	dtFreeNavMesh(navMesh);
+	dtFree(navData);
+}
+
 TEST_CASE("Sliced pathfinding initialization", "[detour, pathfinding]")
 {
 	SECTION("Sliced pathfinding on empty navmesh")

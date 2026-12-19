@@ -403,3 +403,68 @@ float p1[] = {-1,0,2}, p2[] = {5,0,2};
 - Or add a parameter to specify vertex winding order
 
 ---
+
+### 8. Out-of-Bounds Write in dtNavMesh::addTile (maxLinkCount == 0)
+
+**Severity:** High  
+**Date Found:** 2026-12-19  
+**Status:** Fixed  
+**Affected Function:** `dtNavMesh::addTile`  
+**Source File:** `Detour/Source/DetourNavMesh.cpp`  
+
+**Description:**
+`dtNavMesh::addTile` did not validate `header->maxLinkCount`. The links freelist indexes `links[maxLinkCount-1]`. A tile with `maxLinkCount == 0` writes to `links[-1]`, an out-of-bounds write. AddressSanitizer reports a SEGV on a WRITE access.
+
+**How Found:**
+A libFuzzer + ASan target (`Fuzz/fuzz_detour_navmesh.cpp`) feeds arbitrary bytes to `dtNavMesh::init`. The fuzzer reached this path in about 15 seconds.
+
+**Technical Details:**
+- `linksSize` becomes 0 when `maxLinkCount == 0`, so the links buffer is empty.
+- `tile->links[header->maxLinkCount-1]` evaluates to `tile->links[-1]`.
+- The write corrupts memory adjacent to the tile data, or faults.
+- Reachable via `dtNavMesh::init` and via RecastCLI's MSET `loadNavMesh`, which calls `addTile` on file data.
+
+**Fix:**
+Reject malformed tiles before any pointer arithmetic:
+```cpp
+if (header->maxLinkCount < 1)
+    return DT_FAILURE | DT_INVALID_PARAM;
+```
+
+**Regression Test:**
+`Tests/Detour/Tests_DetourNavMeshBasics.cpp` - "dtNavMesh::init rejects a tile with maxLinkCount == 0".
+
+---
+
+### 9. Out-of-Bounds Read in dtNavMesh::baseOffMeshLinks (unvalidated con->poly)
+
+**Severity:** High  
+**Date Found:** 2026-12-19  
+**Status:** Confirmed, Not Fixed  
+**Affected Function:** `dtNavMesh::baseOffMeshLinks`  
+**Source File:** `Detour/Source/DetourNavMesh.cpp`  
+
+**Description:**
+`baseOffMeshLinks` reads `con->poly` from tile data and indexes `tile->polys[con->poly]` without checking it against `polyCount`. A malformed off-mesh connection with `con->poly >= polyCount` causes an out-of-bounds read. AddressSanitizer reports a heap-buffer-overflow, READ of size 2.
+
+**How Found:**
+The same libFuzzer target (`Fuzz/fuzz_detour_navmesh.cpp`) found this after the `maxLinkCount` fix.
+
+**Technical Details:**
+- The builder sets `con->poly = offMeshPolyBase + n`, so valid values lie in `[offMeshBase, polyCount)`.
+- Fuzzed or corrupt data can set `con->poly` to any `unsigned short`.
+- `tile->polys[con->poly]` then reads past the polys array.
+- Later reads of `poly->verts[0]` widen the out-of-bounds access.
+
+**Recommended Fix:**
+Skip or reject connections whose `con->poly` is outside `[0, polyCount)`. For example, at the top of the loop:
+```cpp
+if (con->poly >= tile->header->polyCount)
+    continue;
+```
+Audit the sibling off-mesh and link functions (`connectExtOffMeshLinks`, `connectIntLinks`) for the same pattern.
+
+**Note:**
+This is one of several unvalidated tile fields. A full parser-hardening pass should validate all header counts and indices (`offMeshConCount`, `bvNodeCount`, `detailMeshCount`, link and poly indices) before use.
+
+---
