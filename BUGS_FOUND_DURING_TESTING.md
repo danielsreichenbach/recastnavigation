@@ -440,7 +440,7 @@ if (header->maxLinkCount < 1)
 
 **Severity:** High  
 **Date Found:** 2026-12-19  
-**Status:** Confirmed, Not Fixed  
+**Status:** Fixed  
 **Affected Function:** `dtNavMesh::baseOffMeshLinks`  
 **Source File:** `Detour/Source/DetourNavMesh.cpp`  
 
@@ -456,15 +456,104 @@ The same libFuzzer target (`Fuzz/fuzz_detour_navmesh.cpp`) found this after the 
 - `tile->polys[con->poly]` then reads past the polys array.
 - Later reads of `poly->verts[0]` widen the out-of-bounds access.
 
-**Recommended Fix:**
-Skip or reject connections whose `con->poly` is outside `[0, polyCount)`. For example, at the top of the loop:
-```cpp
-if (con->poly >= tile->header->polyCount)
-    continue;
-```
-Audit the sibling off-mesh and link functions (`connectExtOffMeshLinks`, `connectIntLinks`) for the same pattern.
+**Fix:**
+Fixed by the parser-hardening pass (see entry 10): `dtNavMesh::addTile` now
+validates every element-level index, including `con->poly < polyCount`, and
+rejects the whole tile with `DT_FAILURE | DT_INVALID_TILE` when inconsistent.
 
-**Note:**
-This is one of several unvalidated tile fields. A full parser-hardening pass should validate all header counts and indices (`offMeshConCount`, `bvNodeCount`, `detailMeshCount`, link and poly indices) before use.
+**Regression Test:**
+`Tests/Detour/Tests_DetourNavMeshBasics.cpp` - "dtNavMesh::init rejects malformed tile contents", section "Off-mesh connection polygon out of range".
+
+---
+
+### 10. Unvalidated Tile Fields in dtNavMesh::addTile (parser hardening)
+
+**Severity:** High  
+**Date Found:** 2026-12-19  
+**Status:** Fixed  
+**Affected Function:** `dtNavMesh::addTile` and its callees  
+**Source File:** `Detour/Source/DetourNavMesh.cpp`  
+
+**Description:**
+Tile data is untrusted (loaded from disk or network), but `addTile` used
+header counts and element indices without validation. Fuzzing kept finding
+crashes in this class: entry 9 (`con->poly`), and during the hardening pass
+itself two more - a polygon with `vertCount == 0` whose unvalidated
+`verts[0]` was read unconditionally by the non-BV path of
+`queryPolygonsInTile`, and a polygon with `vertCount == 1` whose
+unvalidated `verts[1]` was read (and written through) by the off-mesh link
+and query paths. Both crashed on wild vertex indices (SEGV /
+heap-buffer-overflow).
+
+**How Found:**
+libFuzzer random sessions against `Fuzz/fuzz_detour_navmesh.cpp` after the
+entry 9 fix.
+
+**Fix:**
+`addTile` now validates in two stages before committing the tile:
+
+1. Layout: the buffer must hold a full header; all header counts must be
+   non-negative and no larger than `dataSize`; the summed, 4-byte-aligned
+   section sizes must fit inside `dataSize`. Sizes are computed as `size_t`
+   so the arithmetic cannot wrap on 64-bit hosts.
+2. Contents (`validateTileContents`, run on a temporary tile so a rejected
+   tile leaves no trace in the mesh): every polygon needs
+   `2 <= vertCount <= DT_VERTS_PER_POLYGON` (the off-mesh code reads
+   `verts[1]` unconditionally; no producer emits fewer), all
+   `verts[j] < vertCount`,
+   internal neighbour values must address a polygon of the tile; off-mesh
+   connections need `con->poly < polyCount`; detail mesh bases/counts must
+   fit their sections and triangle vertex references must resolve (non-marker
+   polygons must be covered by `detailMeshCount`); BV tree leaves must
+   address a polygon and escape sequences must land within the tree.
+
+Rejected tiles return `DT_FAILURE | DT_INVALID_TILE` (new status detail).
+`dtNavMesh::init` also rejects buffers smaller than one tile header before
+reading it.
+
+**Regression Tests:**
+`Tests/Detour/Tests_DetourNavMeshBasics.cpp` - "dtNavMesh::init rejects malformed tile contents" (10 sections) and "dtNavMesh handles tiles with empty detail meshes".
+
+---
+
+### 11. Null-Pointer Interpolation in closestPointOnDetailEdges (empty detail mesh)
+
+**Severity:** High  
+**Date Found:** 2026-12-19  
+**Status:** Fixed  
+**Affected Function:** `closestPointOnDetailEdges` (via `getPolyHeight`, `closestPointOnPoly`)  
+**Source File:** `Detour/Source/DetourNavMesh.cpp`  
+
+**Description:**
+`closestPointOnDetailEdges` interpolates between the endpoints of the
+closest detail-mesh edge. If no edge is processed - a polygon whose detail
+mesh has `triCount == 0`, or (on the `onlyBoundary` path) triangles without
+boundary-edge flags - the endpoints stay null and `dtVlerp` dereferences
+them. AddressSanitizer reports a SEGV on a READ access.
+
+**How Found:**
+libFuzzer random session against `Fuzz/fuzz_detour_navmesh.cpp` after the
+entry 10 fix. The crash path: `addTile` -> `baseOffMeshLinks` ->
+`findNearestPolyInTile` -> `closestPointOnPoly` -> `getPolyHeight` ->
+`closestPointOnDetailEdges`.
+
+**Technical Details:**
+- `triCount == 0` is structurally valid data, so parse-time validation
+  cannot (and must not) reject it - this is a logic bug in the query code.
+- A well-formed tile can hit this too: the builder emits `triCount == nv-2`
+  detail triangles per polygon, and `getPolyHeight` falls through to
+  `closestPointOnDetailEdges` when all triangle checks fail.
+
+**Fix:**
+```cpp
+if (pmin && pmax)
+    dtVlerp(closest, pmin, pmax, tmin);
+else
+    dtVcopy(closest, pos);
+```
+When no edge qualifies, the query point itself is the closest defined point.
+
+**Regression Test:**
+`Tests/Detour/Tests_DetourNavMeshBasics.cpp` - "dtNavMesh handles tiles with empty detail meshes".
 
 ---

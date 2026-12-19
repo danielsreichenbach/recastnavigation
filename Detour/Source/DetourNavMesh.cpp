@@ -288,6 +288,10 @@ dtStatus dtNavMesh::init(const dtNavMeshParams* params)
 
 dtStatus dtNavMesh::init(unsigned char* data, const int dataSize, const int flags)
 {
+	// The header is read out of the buffer below; make sure it fits.
+	if (dataSize < dtAlign4((int)sizeof(dtMeshHeader)))
+		return DT_FAILURE | DT_INVALID_PARAM;
+
 	// Make sure the data is in right format.
 	dtMeshHeader* header = (dtMeshHeader*)data;
 	if (header->magic != DT_NAVMESH_MAGIC)
@@ -694,7 +698,13 @@ void closestPointOnDetailEdges(const dtMeshTile* tile, const dtPoly* poly, const
 		}
 	}
 
-	dtVlerp(closest, pmin, pmax, tmin);
+	if (pmin && pmax)
+		dtVlerp(closest, pmin, pmax, tmin);
+	else
+		// No edge was processed - e.g. an empty detail mesh. The query point
+		// itself is the closest defined point; dtVlerp on the null pointers
+		// would crash.
+		dtVcopy(closest, pos);
 }
 }
 
@@ -913,6 +923,126 @@ int dtNavMesh::queryPolygonsInTile(const dtMeshTile* tile, const float* qmin, co
 	}
 }
 
+namespace
+{
+/// 4-byte alignment for section sizes. dtAlign4 takes an int, which would
+/// truncate count-driven sizes above INT_MAX on 64-bit hosts.
+inline size_t dtAlign4Size(size_t x) { return (x + 3) & ~(size_t)3; }
+
+/// Validates the contents of a tile whose section pointers dtNavMesh::addTile
+/// has just laid out over the input buffer. Tile data is untrusted - it is
+/// loaded from disk or network - so every count and index that is read back
+/// out of the buffer is checked against the section bounds here, before the
+/// link-building code and the query code dereference it.
+///
+/// dtNavMesh::addTile has already verified that the header counts fit the
+/// buffer and that all sections lie within dataSize. This function checks
+/// the element-level indices: polygon vertex and neighbour references,
+/// off-mesh connection polygons, detail mesh ranges, and BV tree leaves and
+/// escape sequences.
+///
+/// @return true if the tile contents are consistent, false if malformed.
+bool validateTileContents(const dtMeshTile* tile)
+{
+	const dtMeshHeader* header = tile->header;
+	const int polyCount = header->polyCount;
+	const int vertCount = header->vertCount;
+
+	// Polygons. vertCount must fit the fixed-size per-poly arrays and be at
+	// least two - the off-mesh link code and the off-mesh query paths read
+	// verts[1] unconditionally, and no producer emits fewer (the builder
+	// writes 2 for off-mesh markers, 3+ for regular polys). Vertex indices
+	// must stay inside the tile's vertex array, and internal neighbour
+	// values are 1-based polygon indices.
+	for (int i = 0; i < polyCount; ++i)
+	{
+		const dtPoly* poly = &tile->polys[i];
+		if (poly->vertCount < 2 || poly->vertCount > DT_VERTS_PER_POLYGON)
+			return false;
+		for (int j = 0; j < poly->vertCount; ++j)
+		{
+			if (poly->verts[j] >= vertCount)
+				return false;
+			const int nei = poly->neis[j];
+			if (nei != 0 && (nei & DT_EXT_LINK) == 0 && nei - 1 >= polyCount)
+				return false;
+		}
+	}
+
+	// Off-mesh connections. The start polygon must be a polygon of this
+	// tile; baseOffMeshLinks and connectExtOffMeshLinks index tile->polys
+	// with it.
+	for (int i = 0; i < header->offMeshConCount; ++i)
+	{
+		if (tile->offMeshCons[i].poly >= polyCount)
+			return false;
+	}
+
+	// Detail meshes. The query code indexes the array by polygon id for
+	// every polygon that is not an off-mesh connection marker - those are
+	// rejected by type before the array is touched - so each non-marker
+	// polygon must be covered by the array. Base/count pairs must stay
+	// inside their sections, and triangle vertex references must resolve
+	// either to one of the polygon's own vertices or to a detail vertex.
+	// Comparisons are written as subtractions so a corrupted base near
+	// UINT_MAX cannot wrap past the bounds check.
+	for (int i = 0; i < polyCount; ++i)
+	{
+		const dtPoly* poly = &tile->polys[i];
+		if (poly->getType() == DT_POLYTYPE_OFFMESH_CONNECTION)
+			continue;
+		if (i >= header->detailMeshCount)
+			return false;
+		const dtPolyDetail* pd = &tile->detailMeshes[i];
+		if (pd->vertBase > (unsigned int)header->detailVertCount ||
+			pd->vertCount > (unsigned int)header->detailVertCount - pd->vertBase)
+			return false;
+		if (pd->triBase > (unsigned int)header->detailTriCount ||
+			pd->triCount > (unsigned int)header->detailTriCount - pd->triBase)
+			return false;
+		for (unsigned int j = 0; j < pd->triCount; ++j)
+		{
+			const unsigned char* tris = &tile->detailTris[(pd->triBase + j) * 4];
+			for (int k = 0; k < 3; ++k)
+			{
+				if (tris[k] >= poly->vertCount)
+				{
+					const unsigned int dv = tris[k] - poly->vertCount;
+					if (dv >= (unsigned int)header->detailVertCount - pd->vertBase)
+						return false;
+				}
+			}
+		}
+	}
+
+	// BV tree. Leaf nodes carry a polygon index; internal nodes carry a
+	// negative escape distance. The query traversal dereferences a node only
+	// while its index is below bvNodeCount, so it is enough to check that
+	// leaf indices are in range and that every escape lands within the tree
+	// (or exactly at its end, which terminates the traversal).
+	for (int i = 0; i < header->bvNodeCount; ++i)
+	{
+		const int nodeIndex = tile->bvTree[i].i;
+		if (nodeIndex >= 0)
+		{
+			if (nodeIndex >= polyCount)
+				return false;
+		}
+		else
+		{
+			// |nodeIndex| is the escape distance; computed via nodeIndex+1 so
+			// that INT_MIN does not overflow the negation.
+			const unsigned int escape = (unsigned int)(-(nodeIndex + 1)) + 1u;
+			if (escape > (unsigned int)(header->bvNodeCount - i))
+				return false;
+		}
+	}
+
+	return true;
+}
+
+} // namespace
+
 /// @par
 ///
 /// The add operation will fail if the data is in the wrong format, the allocated tile
@@ -942,6 +1072,62 @@ dtStatus dtNavMesh::addTile(unsigned char* data, int dataSize, int flags,
 	// reserves no links would write out of bounds, so reject malformed input.
 	if (header->maxLinkCount < 1)
 		return DT_FAILURE | DT_INVALID_PARAM;
+
+	// Tile data is untrusted: validate the header-driven layout before any
+	// state is touched. The buffer must at least hold the header that was
+	// just read. Negative counts would wrap the size arithmetic below, and
+	// counts larger than the whole buffer can never fit, because every
+	// section needs at least one byte per counted element; that bound also
+	// keeps the size computations free of overflow on 32-bit size_t.
+	if (dataSize < dtAlign4((int)sizeof(dtMeshHeader)) ||
+		header->polyCount < 0 || header->vertCount < 0 ||
+		header->detailMeshCount < 0 || header->detailVertCount < 0 ||
+		header->detailTriCount < 0 || header->bvNodeCount < 0 ||
+		header->offMeshConCount < 0 ||
+		header->polyCount > dataSize || header->vertCount > dataSize ||
+		header->maxLinkCount > dataSize || header->detailMeshCount > dataSize ||
+		header->detailVertCount > dataSize || header->detailTriCount > dataSize ||
+		header->bvNodeCount > dataSize || header->offMeshConCount > dataSize)
+		return DT_FAILURE | DT_INVALID_TILE;
+
+	// Section sizes and layout, computed once and reused for the pointer
+	// patching below. All sections must fit inside the provided buffer.
+	const size_t headerSize = dtAlign4Size(sizeof(dtMeshHeader));
+	const size_t vertsSize = dtAlign4Size(sizeof(float)*3*(size_t)header->vertCount);
+	const size_t polysSize = dtAlign4Size(sizeof(dtPoly)*(size_t)header->polyCount);
+	const size_t linksSize = dtAlign4Size(sizeof(dtLink)*(size_t)header->maxLinkCount);
+	const size_t detailMeshesSize = dtAlign4Size(sizeof(dtPolyDetail)*(size_t)header->detailMeshCount);
+	const size_t detailVertsSize = dtAlign4Size(sizeof(float)*3*(size_t)header->detailVertCount);
+	const size_t detailTrisSize = dtAlign4Size(sizeof(unsigned char)*4*(size_t)header->detailTriCount);
+	const size_t bvtreeSize = dtAlign4Size(sizeof(dtBVNode)*(size_t)header->bvNodeCount);
+	const size_t offMeshLinksSize = dtAlign4Size(sizeof(dtOffMeshConnection)*(size_t)header->offMeshConCount);
+
+	if (headerSize + vertsSize + polysSize + linksSize + detailMeshesSize +
+	(detailVertsSize + detailTrisSize + bvtreeSize + offMeshLinksSize) > (size_t)dataSize)
+		return DT_FAILURE | DT_INVALID_TILE;
+
+	// Validate element-level contents before any mesh state is touched. The
+	// section pointers depend only on the buffer layout, so they can be
+	// computed on a temporary tile; a rejected tile must not leave a trace
+	// in the mesh.
+	{
+		dtMeshTile contents;
+		memset(&contents, 0, sizeof(contents));
+		contents.header = header;
+		unsigned char* dc = data + headerSize;
+		contents.verts = dtGetThenAdvanceBufferPointer<float>(dc, vertsSize);
+		contents.polys = dtGetThenAdvanceBufferPointer<dtPoly>(dc, polysSize);
+		contents.links = dtGetThenAdvanceBufferPointer<dtLink>(dc, linksSize);
+		contents.detailMeshes = dtGetThenAdvanceBufferPointer<dtPolyDetail>(dc, detailMeshesSize);
+		contents.detailVerts = dtGetThenAdvanceBufferPointer<float>(dc, detailVertsSize);
+		contents.detailTris = dtGetThenAdvanceBufferPointer<unsigned char>(dc, detailTrisSize);
+		contents.bvTree = dtGetThenAdvanceBufferPointer<dtBVNode>(dc, bvtreeSize);
+		contents.offMeshCons = dtGetThenAdvanceBufferPointer<dtOffMeshConnection>(dc, offMeshLinksSize);
+		if (!bvtreeSize)
+			contents.bvTree = 0;
+		if (!validateTileContents(&contents))
+			return DT_FAILURE | DT_INVALID_TILE;
+	}
 
 #ifndef DT_POLYREF64
 	// Do not allow adding more polygons than specified in the NavMesh's maxPolys constraint.
@@ -1002,17 +1188,7 @@ dtStatus dtNavMesh::addTile(unsigned char* data, int dataSize, int flags,
 	tile->next = m_posLookup[h];
 	m_posLookup[h] = tile;
 
-	// Patch header pointers.
-	const int headerSize = dtAlign4(sizeof(dtMeshHeader));
-	const int vertsSize = dtAlign4(sizeof(float)*3*header->vertCount);
-	const int polysSize = dtAlign4(sizeof(dtPoly)*header->polyCount);
-	const int linksSize = dtAlign4(sizeof(dtLink)*(header->maxLinkCount));
-	const int detailMeshesSize = dtAlign4(sizeof(dtPolyDetail)*header->detailMeshCount);
-	const int detailVertsSize = dtAlign4(sizeof(float)*3*header->detailVertCount);
-	const int detailTrisSize = dtAlign4(sizeof(unsigned char)*4*header->detailTriCount);
-	const int bvtreeSize = dtAlign4(sizeof(dtBVNode)*header->bvNodeCount);
-	const int offMeshLinksSize = dtAlign4(sizeof(dtOffMeshConnection)*header->offMeshConCount);
-
+	// Patch header pointers. Section sizes were computed and validated above.
 	unsigned char* d = data + headerSize;
 	tile->verts = dtGetThenAdvanceBufferPointer<float>(d, vertsSize);
 	tile->polys = dtGetThenAdvanceBufferPointer<dtPoly>(d, polysSize);

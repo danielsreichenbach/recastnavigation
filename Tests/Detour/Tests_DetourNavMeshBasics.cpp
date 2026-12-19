@@ -380,6 +380,245 @@ TEST_CASE("dtNavMesh::init rejects a tile with maxLinkCount == 0", "[detour, nav
 	dtFree(navData);
 }
 
+TEST_CASE("dtNavMesh::init rejects malformed tile contents", "[detour, navmesh]")
+{
+	// Coverage for unvalidated tile parsing (BUGS_FOUND_DURING_TESTING.md
+	// entry 9 and the hardening follow-up). Tile data comes from disk or
+	// network; addTile must reject element-level inconsistencies instead of
+	// dereferencing them.
+
+	// A simple quad tile with one off-mesh connection. The connection start
+	// point lies inside the tile so the builder stores it.
+	unsigned short verts[] = { 0,0,0,  2,0,0,  2,0,2,  0,0,2 };
+	unsigned short polys[] = { 0,1,2,3,  0xffff,0xffff,0xffff,0xffff };
+	unsigned short polyFlags[] = { 1 };
+	unsigned char polyAreas[] = { 0 };
+
+	float offMeshVerts[] = { 0.3f, 0.0f, 0.3f,  2.0f, 0.0f, 2.0f };
+	float offMeshRads[] = { 0.0f };
+	unsigned short offMeshFlags[] = { 0 };
+	unsigned char offMeshAreas[] = { 0 };
+	unsigned char offMeshDir[] = { DT_OFFMESH_CON_BIDIR };
+	unsigned int offMeshUserIds[] = { 0 };
+
+	dtNavMeshCreateParams params;
+	memset(&params, 0, sizeof(params));
+	params.verts = verts;
+	params.vertCount = 4;
+	params.polys = polys;
+	params.polyFlags = polyFlags;
+	params.polyAreas = polyAreas;
+	params.polyCount = 1;
+	params.nvp = 4;
+	params.tileX = 0;
+	params.tileY = 0;
+	params.tileLayer = 0;
+	params.bmin[0] = 0.0f; params.bmin[1] = 0.0f; params.bmin[2] = 0.0f;
+	params.bmax[0] = 0.6f; params.bmax[1] = 1.0f; params.bmax[2] = 0.6f;
+	params.walkableHeight = 2.0f;
+	params.walkableRadius = 0.6f;
+	params.walkableClimb = 0.9f;
+	params.cs = 0.3f;
+	params.ch = 0.2f;
+	params.buildBvTree = true;
+	params.offMeshConVerts = offMeshVerts;
+	params.offMeshConRad = offMeshRads;
+	params.offMeshConFlags = offMeshFlags;
+	params.offMeshConAreas = offMeshAreas;
+	params.offMeshConDir = offMeshDir;
+	params.offMeshConUserID = offMeshUserIds;
+	params.offMeshConCount = 1;
+
+	unsigned char* navData = NULL;
+	int navDataSize = 0;
+	REQUIRE(dtCreateNavMeshData(&params, &navData, &navDataSize) == true);
+	REQUIRE(navData != NULL);
+
+	dtMeshHeader* header = (dtMeshHeader*)navData;
+	REQUIRE(header->offMeshConCount == 1);
+
+	// Walk the tile layout to the sections the corruption targets.
+	unsigned char* d = navData + dtAlign4((int)sizeof(dtMeshHeader));
+	d += dtAlign4((int)(sizeof(float)*3*header->vertCount));
+	dtPoly* poly0 = (dtPoly*)d;
+	d += dtAlign4((int)(sizeof(dtPoly)*header->polyCount));
+	d += dtAlign4((int)(sizeof(dtLink)*header->maxLinkCount));
+	dtPolyDetail* detailMeshes = (dtPolyDetail*)d;
+	d += dtAlign4((int)(sizeof(dtPolyDetail)*header->detailMeshCount));
+	d += dtAlign4((int)(sizeof(float)*3*header->detailVertCount));
+	d += dtAlign4((int)(sizeof(unsigned char)*4*header->detailTriCount));
+	dtBVNode* bvTree = (dtBVNode*)d;
+	d += dtAlign4((int)(sizeof(dtBVNode)*header->bvNodeCount));
+	dtOffMeshConnection* offMeshCons = (dtOffMeshConnection*)d;
+
+	// Every rejection must report the tile as invalid.
+	auto expectRejected = [&]()
+	{
+		dtNavMesh* navMesh = dtAllocNavMesh();
+		REQUIRE(navMesh != NULL);
+		dtStatus status = navMesh->init(navData, navDataSize, 0);
+		REQUIRE(dtStatusFailed(status));
+		REQUIRE(dtStatusDetail(status, DT_INVALID_TILE) == true);
+		dtFreeNavMesh(navMesh);
+	};
+
+	SECTION("Sanity: the unmodified tile loads")
+	{
+		dtNavMesh* navMesh = dtAllocNavMesh();
+		REQUIRE(navMesh != NULL);
+		REQUIRE(dtStatusSucceed(navMesh->init(navData, navDataSize, 0)));
+		dtFreeNavMesh(navMesh);
+	}
+
+	SECTION("Off-mesh connection polygon out of range")
+	{
+		// Regression: con->poly indexed tile->polys without a bounds check
+		// (heap-buffer-overflow READ, found by fuzzing).
+		offMeshCons[0].poly = (unsigned short)(header->polyCount + 1);
+		expectRejected();
+	}
+
+	SECTION("Vertex count larger than the buffer")
+	{
+		header->vertCount += 100000;
+		expectRejected();
+	}
+
+	SECTION("Negative polygon count")
+	{
+		header->offMeshConCount = -1;
+		expectRejected();
+	}
+
+	SECTION("Polygon vertex count above the array size")
+	{
+		poly0->vertCount = DT_VERTS_PER_POLYGON + 1;
+		expectRejected();
+	}
+
+	SECTION("Polygon with zero vertices")
+	{
+		// The non-BV query path reads verts[0] unconditionally; a poly with
+		// vertCount == 0 and a wild verts[0] crashed there (found by fuzzing).
+		poly0->vertCount = 0;
+		poly0->verts[0] = (unsigned short)(header->vertCount + 1);
+		expectRejected();
+	}
+
+	SECTION("Polygon with a single vertex")
+	{
+		// connectExtOffMeshLinks and the off-mesh query paths read
+		// verts[1] unconditionally; vertCount == 1 left it unvalidated and
+		// crashed on a wild index (found by fuzzing).
+		poly0->vertCount = 1;
+		poly0->verts[1] = (unsigned short)(header->vertCount + 1);
+		expectRejected();
+	}
+
+	SECTION("Polygon vertex index out of range")
+	{
+		poly0->verts[0] = (unsigned short)(header->vertCount + 1);
+		expectRejected();
+	}
+
+	SECTION("Internal neighbour reference out of range")
+	{
+		poly0->neis[0] = (unsigned short)(header->polyCount + 1);
+		expectRejected();
+	}
+
+	SECTION("BV tree leaf polygon out of range")
+	{
+		bvTree[0].i = header->polyCount + 1;
+		expectRejected();
+	}
+
+	SECTION("BV tree escape jumps past the tree")
+	{
+		// Make the root an escape that overshoots the node array.
+		bvTree[0].i = -(header->bvNodeCount + 1);
+		expectRejected();
+	}
+
+	SECTION("Detail mesh triangle base out of range")
+	{
+		detailMeshes[0].triBase = (unsigned int)header->detailTriCount + 1;
+		expectRejected();
+	}
+
+	dtFree(navData);
+}
+
+TEST_CASE("dtNavMesh handles tiles with empty detail meshes", "[detour, navmesh]")
+{
+	// Regression: closestPointOnDetailEdges interpolated between null
+	// endpoints when a polygon's detail mesh had no triangles. getPolyHeight
+	// reached it via baseOffMeshLinks while adding a tile with an off-mesh
+	// connection over that polygon (found by fuzzing).
+
+	unsigned short verts[] = { 0,0,0,  2,0,0,  2,0,2,  0,0,2 };
+	unsigned short polys[] = { 0,1,2,3,  0xffff,0xffff,0xffff,0xffff };
+	unsigned short polyFlags[] = { 1 };
+	unsigned char polyAreas[] = { 0 };
+
+	// Detail mesh for the quad: 4 total vertices (all belonging to the poly
+	// itself), 0 detail vertices, 0 triangles.
+	unsigned int detailMeshes[] = { 0, 4, 0, 0 };
+	float detailVerts[] = { 0,0,0,  0.6f,0,0,  0.6f,0,0.6f,  0,0,0.6f };
+
+	float offMeshVerts[] = { 0.3f, 0.0f, 0.3f,  2.0f, 0.0f, 2.0f };
+	float offMeshRads[] = { 0.0f };
+	unsigned short offMeshFlags[] = { 0 };
+	unsigned char offMeshAreas[] = { 0 };
+	unsigned char offMeshDir[] = { DT_OFFMESH_CON_BIDIR };
+	unsigned int offMeshUserIds[] = { 0 };
+
+	dtNavMeshCreateParams params;
+	memset(&params, 0, sizeof(params));
+	params.verts = verts;
+	params.vertCount = 4;
+	params.polys = polys;
+	params.polyFlags = polyFlags;
+	params.polyAreas = polyAreas;
+	params.polyCount = 1;
+	params.nvp = 4;
+	params.tileX = 0;
+	params.tileY = 0;
+	params.tileLayer = 0;
+	params.bmin[0] = 0.0f; params.bmin[1] = 0.0f; params.bmin[2] = 0.0f;
+	params.bmax[0] = 0.6f; params.bmax[1] = 1.0f; params.bmax[2] = 0.6f;
+	params.walkableHeight = 2.0f;
+	params.walkableRadius = 0.6f;
+	params.walkableClimb = 0.9f;
+	params.cs = 0.3f;
+	params.ch = 0.2f;
+	params.buildBvTree = true;
+	params.detailMeshes = detailMeshes;
+	params.detailVerts = detailVerts;
+	params.detailVertsCount = 4;
+	params.detailTriCount = 0;
+	params.offMeshConVerts = offMeshVerts;
+	params.offMeshConRad = offMeshRads;
+	params.offMeshConFlags = offMeshFlags;
+	params.offMeshConAreas = offMeshAreas;
+	params.offMeshConDir = offMeshDir;
+	params.offMeshConUserID = offMeshUserIds;
+	params.offMeshConCount = 1;
+
+	unsigned char* navData = NULL;
+	int navDataSize = 0;
+	REQUIRE(dtCreateNavMeshData(&params, &navData, &navDataSize) == true);
+	REQUIRE(navData != NULL);
+
+	// Building the off-mesh links runs getPolyHeight over the empty detail
+	// mesh; this must not crash and the tile must load.
+	dtNavMesh* navMesh = dtAllocNavMesh();
+	REQUIRE(navMesh != NULL);
+	REQUIRE(dtStatusSucceed(navMesh->init(navData, navDataSize, 0)));
+	dtFreeNavMesh(navMesh);
+	dtFree(navData);
+}
+
 TEST_CASE("Sliced pathfinding initialization", "[detour, pathfinding]")
 {
 	SECTION("Sliced pathfinding on empty navmesh")
