@@ -13,22 +13,14 @@ jobs:
     steps:
     - uses: actions/checkout@v3
 
-    - name: Download & install SDL
-      run: |
-        curl -L -o SDL3.dmg https://github.com/libsdl-org/SDL/releases/download/release-3.2.16/SDL3-3.2.16.dmg
-        hdiutil attach SDL3.dmg
-        cp -r /Volumes/SDL3/SDL3.xcframework/macos-arm64_x86_64/SDL3.framework RecastDemo/Bin
-        hdiutil detach /Volumes/SDL3
-        rm SDL3.dmg
-
     - name: Configure CMake
-      run: cmake --preset macos-debug
+      run: cmake --preset macos-debug-tests
 
     - name: Build Tests
-      run: cmake --build build/macos-debug --target Tests
+      run: cmake --build build/macos-debug-tests --target Tests
 
     - name: Run Tests
-      run: ctest --preset macos-debug --output-on-failure -L unit
+      run: ctest --test-dir build/macos-debug-tests --output-on-failure -L unit
 
   linux-cmake-tests:
     runs-on: ubuntu-latest
@@ -36,19 +28,14 @@ jobs:
     steps:
     - uses: actions/checkout@v3
 
-    - name: Install opengl and SDL
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libsdl3-dev
-
     - name: Configure CMake
-      run: cmake --preset linux-debug
+      run: cmake --preset linux-debug-tests
 
     - name: Build Tests
-      run: cmake --build build/linux-debug --target Tests
+      run: cmake --build build/linux-debug-tests --target Tests
 
     - name: Run Tests
-      run: ctest --preset linux-debug --output-on-failure -L unit
+      run: ctest --test-dir build/linux-debug-tests --output-on-failure -L unit
 
   windows-cmake-tests:
     runs-on: windows-2022
@@ -56,20 +43,11 @@ jobs:
     steps:
     - uses: actions/checkout@v3
 
-    - name: Download and Install SDL
-      working-directory: RecastDemo/Contrib
-      shell: pwsh
-      run: |
-        (new-object System.Net.WebClient).DownloadFile("https://github.com/libsdl-org/SDL/releases/download/release-3.2.16/SDL3-devel-3.2.16-VC.zip","${{github.workspace}}/RecastDemo/Contrib/SDL.zip")
-        tar -xf SDL.zip
-        ren SDL3-3.2.16 SDL
-        del SDL.zip
-
     - name: Configure CMake
-      run: cmake --preset windows-debug
+      run: cmake --preset windows-debug-tests
 
     - name: Build Tests
-      run: cmake --build build/windows-debug --target Tests
+      run: cmake --build build/windows-debug-tests --target Tests
 
     - name: Run Tests
-      run: ctest --preset windows-debug --output-on-failure -L unit
+      run: ctest --test-dir build/windows-debug-tests --output-on-failure -L unit

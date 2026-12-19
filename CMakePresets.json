@@ -90,6 +90,54 @@
             }
         },
         {
+            "name": "linux-debug-tests",
+            "displayName": "Linux Debug (tests only)",
+            "description": "Debug + ASan build for the Tests target; demo, CLI, and benchmarks disabled",
+            "inherits": "linux-debug",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "RECASTNAVIGATION_DEMO": "OFF",
+                "RECASTNAVIGATION_CLI": "OFF",
+                "RECASTNAVIGATION_BENCHMARKS": "OFF"
+            }
+        },
+        {
+            "name": "macos-debug-tests",
+            "displayName": "macOS Debug (tests only)",
+            "description": "Debug build for the Tests target; demo, CLI, and benchmarks disabled",
+            "inherits": "macos-debug",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Darwin"
+            },
+            "cacheVariables": {
+                "RECASTNAVIGATION_DEMO": "OFF",
+                "RECASTNAVIGATION_CLI": "OFF",
+                "RECASTNAVIGATION_BENCHMARKS": "OFF"
+            }
+        },
+        {
+            "name": "windows-debug-tests",
+            "displayName": "Windows Debug (tests only)",
+            "description": "Debug build for the Tests target; demo, CLI, and benchmarks disabled",
+            "inherits": "windows-debug",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "cacheVariables": {
+                "RECASTNAVIGATION_DEMO": "OFF",
+                "RECASTNAVIGATION_CLI": "OFF",
+                "RECASTNAVIGATION_BENCHMARKS": "OFF"
+            }
+        },
+        {
             "name": "windows-debug",
             "displayName": "Windows Debug (MSVC)",
             "description": "Debug build for Windows with MSVC",
